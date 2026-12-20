@@ -94,6 +94,21 @@ export interface LeagueRawData {
   verbandName?: string;
 }
 
+export interface MatchQuarterScoresRow {
+  homeQ1: number | null;
+  guestQ1: number | null;
+  homeQ2: number | null;
+  guestQ2: number | null;
+  homeQ3: number | null;
+  guestQ3: number | null;
+  homeQ4: number | null;
+  guestQ4: number | null;
+  homeOt1?: number | null;
+  guestOt1?: number | null;
+  homeOt2?: number | null;
+  guestOt2?: number | null;
+}
+
 export const leagues = pgTable('leagues', {
   id: integer('id').primaryKey().generatedAlwaysAsIdentity(),
   dbbId: integer('dbb_id').unique().notNull(),
@@ -105,6 +120,8 @@ export const leagues = pgTable('leagues', {
   akName: text('ak_name'),
   geschlecht: text('geschlecht'),
   rawData: jsonb('raw_data').$type<LeagueRawData>(),
+  boxscoresTrackedAt: timestamp('boxscores_tracked_at'),
+  boxscoresSyncedAt: timestamp('boxscores_synced_at'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
@@ -183,6 +200,8 @@ export const matches = pgTable(
     featuredUntil: timestamp('featured_until'),
     featuredReason: text('featured_reason'),
     featuredMeta: jsonb('featured_meta'),
+    quarterScores: jsonb('quarter_scores').$type<MatchQuarterScoresRow>(),
+    boxscoreSyncedAt: timestamp('boxscore_synced_at'),
     rawData: jsonb('raw_data'),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
@@ -191,6 +210,49 @@ export const matches = pgTable(
     index('matches_guest_team_id_idx').on(table.guestTeamId),
     index('matches_league_id_idx').on(table.leagueId),
     index('matches_kickoff_date_idx').on(table.kickoffDate),
+  ]
+);
+
+export const matchPlayerStats = pgTable(
+  'match_player_stats',
+  {
+    id: serial('id').primaryKey(),
+    matchId: integer('match_id')
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    leagueId: integer('league_id')
+      .notNull()
+      .references(() => leagues.id, { onDelete: 'cascade' }),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    personId: integer('person_id').default(0).notNull(),
+    dbbPlayerId: integer('dbb_player_id'),
+    firstName: text('first_name'),
+    lastName: text('last_name'),
+    jerseyNo: text('jersey_no'),
+    isAnonymous: boolean('is_anonymous').default(false).notNull(),
+    pts: integer('pts').default(0).notNull(),
+    twoMade: integer('two_made').default(0).notNull(),
+    threeMade: integer('three_made').default(0).notNull(),
+    ftMade: integer('ft_made').default(0).notNull(),
+    ftAtt: integer('ft_att').default(0).notNull(),
+    fouls: integer('fouls').default(0).notNull(),
+    eff: integer('eff').default(0).notNull(),
+    minutes: integer('minutes').default(0).notNull(),
+    rebOff: integer('reb_off').default(0).notNull(),
+    rebDef: integer('reb_def').default(0).notNull(),
+    rebTotal: integer('reb_total').default(0).notNull(),
+    assists: integer('assists').default(0).notNull(),
+    steals: integer('steals').default(0).notNull(),
+    blocks: integer('blocks').default(0).notNull(),
+    turnovers: integer('turnovers').default(0).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => [
+    index('match_player_stats_match_id_idx').on(table.matchId),
+    index('match_player_stats_league_person_idx').on(table.leagueId, table.personId),
+    index('match_player_stats_team_person_idx').on(table.teamId, table.personId),
   ]
 );
 
@@ -327,6 +389,22 @@ export const matchesRelations = relations(matches, ({ one, many }) => ({
   }),
   submissions: many(venueSubmissions),
   pushReminders: many(pushReminders),
+  playerStats: many(matchPlayerStats),
+}));
+
+export const matchPlayerStatsRelations = relations(matchPlayerStats, ({ one }) => ({
+  match: one(matches, {
+    fields: [matchPlayerStats.matchId],
+    references: [matches.id],
+  }),
+  league: one(leagues, {
+    fields: [matchPlayerStats.leagueId],
+    references: [leagues.id],
+  }),
+  team: one(teams, {
+    fields: [matchPlayerStats.teamId],
+    references: [teams.id],
+  }),
 }));
 
 export const venueSubmissionsRelations = relations(venueSubmissions, ({ one }) => ({

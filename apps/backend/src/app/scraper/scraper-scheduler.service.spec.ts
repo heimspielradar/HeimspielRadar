@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { BoxscoreSyncService } from './boxscore-sync.service';
 import {
   ACTIVE_VERBAENDE,
   ALL_VERBAENDE,
@@ -171,6 +172,38 @@ describe('ScraperSchedulerService', () => {
       expect(fakeScraperService.executeAuditedSyncCallCount).toBe(1);
       expect(scheduler.isRunning).toBe(false);
     });
+
+    it('should enqueue tracked leagues boxscore sync after daily delta sync without failing on boxscore errors', async () => {
+      delete process.env['DISABLE_CRON'];
+
+      const mockBoxscoreSyncService = {
+        enqueueTrackedLeaguesBoxscoreSync: jest
+          .fn()
+          .mockRejectedValueOnce(new Error('boxscore queue warning')),
+      };
+
+      const moduleWithBoxscores: TestingModule = await Test.createTestingModule({
+        providers: [
+          ScraperSchedulerService,
+          { provide: ScraperService, useValue: fakeScraperService },
+          { provide: BoxscoreSyncService, useValue: mockBoxscoreSyncService },
+        ],
+      }).compile();
+
+      const schedulerWithBoxscores =
+        moduleWithBoxscores.get<ScraperSchedulerService>(
+          ScraperSchedulerService
+        );
+
+      await expect(
+        schedulerWithBoxscores.handleDailyDeltaSync()
+      ).resolves.toBeUndefined();
+
+      expect(
+        mockBoxscoreSyncService.enqueueTrackedLeaguesBoxscoreSync
+      ).toHaveBeenCalledTimes(1);
+      expect(schedulerWithBoxscores.isRunning).toBe(false);
+    });
   });
 
   describe('handleWeeklyDeepSync', () => {
@@ -209,6 +242,38 @@ describe('ScraperSchedulerService', () => {
       await expect(scheduler.handleWeeklyDeepSync()).resolves.toBeUndefined();
       expect(fakeScraperService.executeAuditedSyncCallCount).toBe(1);
       expect(scheduler.isRunning).toBe(false);
+    });
+
+    it('should enqueue tracked leagues boxscore sync after daily delta sync without failing on boxscore errors', async () => {
+      delete process.env['DISABLE_CRON'];
+
+      const mockBoxscoreSyncService = {
+        enqueueTrackedLeaguesBoxscoreSync: jest
+          .fn()
+          .mockRejectedValueOnce(new Error('boxscore queue warning')),
+      };
+
+      const moduleWithBoxscores: TestingModule = await Test.createTestingModule({
+        providers: [
+          ScraperSchedulerService,
+          { provide: ScraperService, useValue: fakeScraperService },
+          { provide: BoxscoreSyncService, useValue: mockBoxscoreSyncService },
+        ],
+      }).compile();
+
+      const schedulerWithBoxscores =
+        moduleWithBoxscores.get<ScraperSchedulerService>(
+          ScraperSchedulerService
+        );
+
+      await expect(
+        schedulerWithBoxscores.handleDailyDeltaSync()
+      ).resolves.toBeUndefined();
+
+      expect(
+        mockBoxscoreSyncService.enqueueTrackedLeaguesBoxscoreSync
+      ).toHaveBeenCalledTimes(1);
+      expect(schedulerWithBoxscores.isRunning).toBe(false);
     });
   });
 

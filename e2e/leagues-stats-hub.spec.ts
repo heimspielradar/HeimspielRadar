@@ -293,6 +293,135 @@ const MOCK_TEAM_DETAIL = {
   matches: MOCK_DASHBOARD.matches,
 };
 
+const MOCK_BOXSCORE_STATUS = {
+  leagueId: 1,
+  dbbLeagueId: 52539,
+  totalPlayedMatches: 11,
+  cachedBoxscores: 11,
+  missingBoxscores: 0,
+  queueStatus: 'complete',
+  activeRunId: null,
+  lastSyncedAt: '2026-12-19T18:00:00Z',
+};
+
+const MOCK_LEAGUE_PLAYERS = {
+  leagueId: 1,
+  hasFullScouting: false,
+  boxscoreStatus: MOCK_BOXSCORE_STATUS,
+  anonymousCount: 2,
+  players: [
+    {
+      personId: 830578,
+      name: 'Katara Lischka',
+      jerseyNo: '7',
+      teamId: 102,
+      teamName: 'MTV Stuttgart 2',
+      teamShortName: 'MTVS2',
+      games: 10,
+      pts: 158,
+      ppg: 15.8,
+      twoMade: 56,
+      threeMade: 9,
+      threePg: 0.9,
+      ftMade: 19,
+      ftAtt: 38,
+      ftPct: 50.0,
+      fouls: 21,
+      foulsPg: 2.1,
+      eff: 185,
+      effPg: 18.5,
+    },
+    {
+      personId: 911,
+      name: 'Lisa Bender',
+      jerseyNo: '8',
+      teamId: 101,
+      teamName: 'USC Heidelberg 2',
+      teamShortName: 'USCH2',
+      games: 10,
+      pts: 138,
+      ppg: 13.8,
+      twoMade: 44,
+      threeMade: 12,
+      threePg: 1.2,
+      ftMade: 14,
+      ftAtt: 20,
+      ftPct: 70.0,
+      fouls: 18,
+      foulsPg: 1.8,
+      eff: 176,
+      effPg: 17.6,
+    },
+  ],
+};
+
+const MOCK_TEAM_ROSTER = {
+  leagueId: 1,
+  teamId: 102,
+  teamName: 'MTV Stuttgart 2',
+  hasFullScouting: false,
+  boxscoreStatus: MOCK_BOXSCORE_STATUS,
+  players: [MOCK_LEAGUE_PLAYERS.players[0]],
+  anonymousSummary: {
+    personId: 0,
+    name: 'Anonyme Spieler (Team-Anteil)',
+    jerseyNo: '—',
+    teamId: 102,
+    teamName: 'MTV Stuttgart 2',
+    teamShortName: 'MTVS2',
+    isAnonymous: true,
+    games: 10,
+    pts: 42,
+    ppg: 4.2,
+    twoMade: 15,
+    threeMade: 2,
+    threePg: 0.2,
+    ftMade: 6,
+    ftAtt: 12,
+    ftPct: 50.0,
+    fouls: 18,
+    foulsPg: 1.8,
+    eff: 36,
+    effPg: 3.6,
+  },
+};
+
+const MOCK_PLAYER_DETAIL = {
+  leagueId: 1,
+  leagueName: 'Regionalliga Baden-Württemberg Frauen',
+  hasFullScouting: false,
+  player: MOCK_LEAGUE_PLAYERS.players[0],
+  percentiles: {
+    ppg: 95,
+    threePg: 74,
+    ftPct: 44,
+    effPg: 96,
+    foulDiscipline: 71,
+  },
+  seasonHighPts: 24,
+  doubleDigitGames: 9,
+  gameLog: [
+    {
+      matchId: 2915152,
+      matchDay: 2,
+      kickoffDate: '2026-09-19',
+      opponentTeamId: 103,
+      opponentName: 'TS Durlach',
+      opponentShortName: 'Dur',
+      isHome: true,
+      teamScore: 56,
+      oppScore: 55,
+      pts: 21,
+      twoMade: 8,
+      threeMade: 1,
+      ftMade: 2,
+      ftAtt: 4,
+      fouls: 2,
+      eff: 28,
+    },
+  ],
+};
+
 test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/health', async (route) => {
@@ -324,6 +453,38 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(MOCK_TEAM_DETAIL),
+      });
+    });
+
+    await page.route('**/api/leagues/1/teams/102/roster', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_TEAM_ROSTER),
+      });
+    });
+
+    await page.route('**/api/leagues/1/boxscores/status', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_BOXSCORE_STATUS),
+      });
+    });
+
+    await page.route(/\/api\/leagues\/1\/players(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_LEAGUE_PLAYERS),
+      });
+    });
+
+    await page.route('**/api/leagues/1/players/830578', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_PLAYER_DETAIL),
       });
     });
 
@@ -369,6 +530,16 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
     await page.getByRole('tab', { name: /Spielplan/i }).click();
     await expect(page.getByText('56:55')).toBeVisible();
 
+    // Switch to Spieler / Liga-Leader tab & open Player Detail Drawer
+    await page.getByTestId('tab-players').click();
+    await expect(page.getByText('Katara Lischka').first()).toBeVisible();
+    await page.getByText('Katara Lischka').first().click();
+    const playerDrawer = page.getByTestId('player-detail-drawer');
+    await expect(playerDrawer).toBeVisible();
+    await expect(playerDrawer.getByRole('cell', { name: '21', exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(playerDrawer).toBeHidden();
+
     // Switch to Team-Stats & H2H tab
     await page.getByTestId('tab-stats').click();
     await expect(page.getByText(/Kreuztabelle/i).first()).toBeVisible();
@@ -379,5 +550,6 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
 
     await expect(page).toHaveURL(/\/leagues\/1\/teams\/102$/);
     await expect(page.getByRole('heading', { name: 'MTV Stuttgart 2' })).toBeVisible();
+    await expect(page.getByText('Anonyme Spieler (Team-Anteil)').first()).toBeVisible();
   });
 });

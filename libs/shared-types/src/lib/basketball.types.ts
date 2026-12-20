@@ -265,9 +265,9 @@ export interface RetryFailedResult {
   stillFailing?: number;
 }
 
-export type SyncRunStatus = 'running' | 'success' | 'partial' | 'error';
+export type SyncRunStatus = 'queued' | 'running' | 'success' | 'partial' | 'error';
 
-export type SyncType = 'delta' | 'deep' | 'manual';
+export type SyncType = 'delta' | 'deep' | 'manual' | 'boxscores';
 
 export interface SyncRun {
   id: number;
@@ -298,11 +298,12 @@ export interface AdminStatusResponse {
   telegramConfigured: boolean;
   activeSyncRun: SyncRun | null;
   lastSyncRun: SyncRun | null;
+  activeBoxscoreRuns?: SyncRun[];
 }
 
 export interface SyncTriggerDto {
-  type: 'delta' | 'deep';
-  target: 'all' | 'verband:1' | 'verband:31' | string;
+  type: 'delta' | 'deep' | 'boxscores';
+  target: 'all' | 'verband:1' | 'verband:31' | 'tracked-leagues' | string;
 }
 
 export interface VerbandInfo {

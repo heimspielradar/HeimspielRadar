@@ -134,6 +134,14 @@ function formatTargetLabel(target: string): string {
     return 'Alle Verbände (bundesweit)';
   }
 
+  if (target === 'tracked-leagues') {
+    return 'Besuchte Ligen (Boxscores)';
+  }
+
+  if (target.startsWith('league:')) {
+    return `Liga #${target.slice('league:'.length)}`;
+  }
+
   if (target.startsWith('verband:')) {
     const verbandId = parseInt(target.split(':')[1], 10);
     const found = GERMAN_BASKETBALL_VERBAENDE.find((v) => v.id === verbandId);
@@ -146,6 +154,21 @@ function formatTargetLabel(target: string): string {
   }
 
   return target;
+}
+
+function formatSyncTypeLabel(syncType: string): string {
+  switch (syncType) {
+    case 'boxscores':
+      return 'Boxscores';
+    case 'delta':
+      return 'Delta';
+    case 'deep':
+      return 'Deep';
+    case 'manual':
+      return 'Manual';
+    default:
+      return syncType;
+  }
 }
 
 export interface AdminDashboardProps {
@@ -213,6 +236,9 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
   const [customLeagueId, setCustomLeagueId] = React.useState<string>('');
   const [syncType, setSyncType] = React.useState<'delta' | 'deep'>('delta');
   const [isTriggering, setIsTriggering] = React.useState<boolean>(false);
+
+  const [isTriggeringBoxscores, setIsTriggeringBoxscores] =
+    React.useState<boolean>(false);
 
   // Action states
   const [isRetrying, setIsRetrying] = React.useState<boolean>(false);
@@ -524,12 +550,23 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
     fetchData(true);
   }, [fetchData]);
 
-  // Adaptive polling: 3s while any sync run is running, 15s during idle
+  // Adaptive polling: 3s while any sync or boxscore run is running/queued, 15s during idle
+  const activeBoxscoreRuns = status?.activeBoxscoreRuns ?? [];
+
   const isSyncActive =
     status?.activeSyncRun != null ||
-    syncRuns.some((run) => run.status === 'running');
+    syncRuns.some(
+      (run) => run.syncType !== 'boxscores' && run.status === 'running',
+    );
 
-  const pollIntervalMs = isSyncActive ? 3000 : 15000;
+  const isAnySyncActive =
+    isSyncActive ||
+    activeBoxscoreRuns.length > 0 ||
+    syncRuns.some(
+      (run) => run.status === 'running' || run.status === 'queued',
+    );
+
+  const pollIntervalMs = isAnySyncActive ? 3000 : 15000;
 
   React.useEffect(() => {
     const timer = setInterval(() => {
@@ -583,6 +620,50 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
       showFeedback('error', `Fehler beim Starten des Syncs: ${msg}`);
     } finally {
       setIsTriggering(false);
+    }
+  };
+
+  // Handle Trigger Boxscores Sync for tracked leagues
+  const handleTriggerBoxscoresSync = async () => {
+    setIsTriggeringBoxscores(true);
+
+    try {
+      const res = await fetch('/api/admin/sync/trigger', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'boxscores', target: 'tracked-leagues' }),
+      });
+
+      if (res.status === 409) {
+        // SAFETY: Conflict response returns { message?: string }
+        const data = (await res.json()) as { message?: string };
+
+        showFeedback(
+          'info',
+          data.message || 'Boxscore-Sync ist bereits in der Warteschlange.',
+        );
+
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+
+      showFeedback(
+        'success',
+        'Boxscore-Synchronisation für besuchte Ligen wurde in die Warteschlange eingereiht.',
+      );
+      await fetchData(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+
+      showFeedback(
+        'error',
+        `Fehler beim Starten des Boxscore-Syncs: ${msg}`,
+      );
+    } finally {
+      setIsTriggeringBoxscores(false);
     }
   };
 
@@ -1007,12 +1088,12 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
           <div className="hidden items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-xs text-muted-foreground sm:flex">
             <span
               className={`size-2 rounded-full ${
-                isSyncActive
+                isAnySyncActive
                   ? 'animate-pulse bg-amber-400'
                   : 'bg-emerald-400'
               }`}
             />
-            <span>{isSyncActive ? 'Sync aktiv (3s)' : 'Bereit (15s)'}</span>
+            <span>{isAnySyncActive ? 'Sync aktiv (3s)' : 'Bereit (15s)'}</span>
           </div>
 
           <Button
@@ -1334,6 +1415,21 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
 
                 <Button
                   variant="outline"
+                  onClick={handleTriggerBoxscoresSync}
+                  disabled={isTriggeringBoxscores}
+                  data-testid="trigger-boxscores-sync-btn"
+                  className="gap-2 border-sky-500/40 bg-sky-500/10 text-xs text-sky-600 hover:bg-sky-500/20 dark:text-sky-300"
+                >
+                  {isTriggeringBoxscores ? (
+                    <RefreshCw className="size-3.5 animate-spin" />
+                  ) : (
+                    <Database className="size-3.5" />
+                  )}
+                  <span>Boxscores (besuchte Ligen)</span>
+                </Button>
+
+                <Button
+                  variant="outline"
                   onClick={handleRetryFailed}
                   disabled={isRetrying || failures.length === 0}
                   className="gap-2 text-xs"
@@ -1364,6 +1460,64 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
             </div>
           </CardContent>
         </Card>
+
+        {/* Active / Queued Boxscore Runs Banner */}
+        {activeBoxscoreRuns.length > 0 && (
+          <Card
+            className="border-sky-500/35 bg-sky-500/5"
+            data-testid="active-boxscore-runs-card"
+          >
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="flex items-center gap-2">
+                <Database className="size-4 text-sky-500" />
+                <CardTitle className="text-sm font-semibold">
+                  Aktive Boxscore-Warteschlange
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className="border-sky-500/40 bg-sky-500/10 text-[10px] text-sky-600 dark:text-sky-300"
+                >
+                  {activeBoxscoreRuns.length} aktiv
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {activeBoxscoreRuns.map((run) => (
+                <div
+                  key={`active-boxscore-${run.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/80 px-3 py-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    {run.status === 'queued' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-500">
+                        <Clock className="size-2.5" />
+                        In Warteschlange
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400 animate-pulse">
+                        <span className="size-1.5 rounded-full bg-amber-400" />
+                        Läuft
+                      </span>
+                    )}
+
+                    <span className="font-semibold text-foreground">
+                      {formatTargetLabel(run.target)}
+                    </span>
+
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Run #{run.id}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
+                    <span>{run.syncedMatches} Boxscores</span>
+                    <span>{formatDateTime(run.startedAt)}</span>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
           </>
         )}
 
@@ -2111,7 +2265,12 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
                     {syncRuns.map((run) => (
                       <tr key={run.id} className="hover:bg-accent/40">
                         <td className="py-2.5 pr-4">
-                          {run.status === 'running' ? (
+                          {run.status === 'queued' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-500">
+                              <Clock className="size-2.5" />
+                              In Warteschlange
+                            </span>
+                          ) : run.status === 'running' ? (
                             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400 animate-pulse">
                               <span className="size-1.5 rounded-full bg-amber-400" />
                               running
@@ -2136,8 +2295,19 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
                         <td className="py-2.5 pr-4 font-medium">
                           {formatTargetLabel(run.target)}
                         </td>
-                        <td className="py-2.5 pr-4 font-mono text-muted-foreground uppercase text-[10px]">
-                          {run.syncType}
+                        <td className="py-2.5 pr-4 font-mono text-[10px]">
+                          {run.syncType === 'boxscores' ? (
+                            <Badge
+                              variant="outline"
+                              className="border-sky-500/40 bg-sky-500/10 text-[10px] font-semibold text-sky-600 dark:text-sky-300"
+                            >
+                              Boxscores
+                            </Badge>
+                          ) : (
+                            <span className="uppercase text-muted-foreground">
+                              {formatSyncTypeLabel(run.syncType)}
+                            </span>
+                          )}
                         </td>
                         <td className="py-2.5 pr-4 font-mono text-muted-foreground">
                           {formatDateTime(run.startedAt)}
@@ -2176,6 +2346,64 @@ export function AdminDashboard({ onOpenNav, onNavigateHome }: AdminDashboardProp
             )}
           </CardContent>
         </Card>
+
+        {/* Active / Queued Boxscore Runs Banner */}
+        {activeBoxscoreRuns.length > 0 && (
+          <Card
+            className="border-sky-500/35 bg-sky-500/5"
+            data-testid="active-boxscore-runs-card"
+          >
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
+              <div className="flex items-center gap-2">
+                <Database className="size-4 text-sky-500" />
+                <CardTitle className="text-sm font-semibold">
+                  Aktive Boxscore-Warteschlange
+                </CardTitle>
+                <Badge
+                  variant="outline"
+                  className="border-sky-500/40 bg-sky-500/10 text-[10px] text-sky-600 dark:text-sky-300"
+                >
+                  {activeBoxscoreRuns.length} aktiv
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {activeBoxscoreRuns.map((run) => (
+                <div
+                  key={`active-boxscore-${run.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/80 px-3 py-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    {run.status === 'queued' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-500">
+                        <Clock className="size-2.5" />
+                        In Warteschlange
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400 animate-pulse">
+                        <span className="size-1.5 rounded-full bg-amber-400" />
+                        Läuft
+                      </span>
+                    )}
+
+                    <span className="font-semibold text-foreground">
+                      {formatTargetLabel(run.target)}
+                    </span>
+
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      Run #{run.id}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
+                    <span>{run.syncedMatches} Boxscores</span>
+                    <span>{formatDateTime(run.startedAt)}</span>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        )}
           </>
         )}
       </main>

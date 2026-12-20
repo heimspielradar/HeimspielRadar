@@ -1,17 +1,27 @@
 import * as React from 'react';
 import {
   calculateDistanceKm,
+  type BoxscoreSyncQueueStatus,
   type CrossTableCell,
   type FormResult,
   type LeagueAverages,
+  type LeagueBoxscoreStatusResponse,
   type LeagueDashboardResponse,
+  type LeaguePlayersQuery,
+  type LeaguePlayersResponse,
   type LeaguesQuery,
   type LeagueSummary,
   type Match,
+  type PlayerDetailResponse,
+  type PlayerGameLogEntry,
+  type PlayerPercentiles,
+  type PlayerSeasonStatsRow,
+  type PlayerSortMetric,
   type RankHistoryEntry,
   type StandingsRow,
   type TeamDetailResponse,
   type TeamGameMargin,
+  type TeamRosterResponse,
   type TeamShootingStats,
 } from '@sundayleague/shared-types';
 import { getSampleLeagues, getSampleMatches } from './sample-matches';
@@ -715,6 +725,1090 @@ export function useTeamDetail(
       abortController.abort();
     };
   }, [leagueId, teamId]);
+
+  return {
+    detail,
+    isLoading,
+    error,
+    isFallback,
+  };
+}
+
+interface SamplePlayerBlueprint {
+  personId: number;
+  name: string;
+  jerseyNo: string;
+  teamSlot: number;
+  games: number;
+  pts: number;
+  threeMade: number;
+  ftMade: number;
+  ftAtt: number;
+  foulsPg: number;
+  effPg: number;
+}
+
+const SAMPLE_PLAYER_BLUEPRINTS: readonly SamplePlayerBlueprint[] = [
+  {
+    personId: 90101,
+    name: 'Lukas Schneider',
+    jerseyNo: '7',
+    teamSlot: 0,
+    games: 10,
+    pts: 184,
+    threeMade: 24,
+    ftMade: 32,
+    ftAtt: 40,
+    foulsPg: 1.9,
+    effPg: 21.4,
+  },
+  {
+    personId: 90102,
+    name: 'Jonas Weber',
+    jerseyNo: '11',
+    teamSlot: 0,
+    games: 10,
+    pts: 142,
+    threeMade: 16,
+    ftMade: 22,
+    ftAtt: 30,
+    foulsPg: 2.3,
+    effPg: 16.8,
+  },
+  {
+    personId: 90103,
+    name: 'Tim Becker',
+    jerseyNo: '14',
+    teamSlot: 0,
+    games: 9,
+    pts: 104,
+    threeMade: 6,
+    ftMade: 18,
+    ftAtt: 26,
+    foulsPg: 2.6,
+    effPg: 13.5,
+  },
+  {
+    personId: 90104,
+    name: 'Niklas Hofmann',
+    jerseyNo: '4',
+    teamSlot: 0,
+    games: 6,
+    pts: 38,
+    threeMade: 5,
+    ftMade: 7,
+    ftAtt: 10,
+    foulsPg: 1.5,
+    effPg: 7.2,
+  },
+  {
+    personId: 90105,
+    name: 'Moritz Klein',
+    jerseyNo: '21',
+    teamSlot: 0,
+    games: 3,
+    pts: 0,
+    threeMade: 0,
+    ftMade: 0,
+    ftAtt: 0,
+    foulsPg: 1.3,
+    effPg: -0.7,
+  },
+  {
+    personId: 90201,
+    name: 'Maximilian Koch',
+    jerseyNo: '9',
+    teamSlot: 1,
+    games: 10,
+    pts: 171,
+    threeMade: 21,
+    ftMade: 28,
+    ftAtt: 35,
+    foulsPg: 2.1,
+    effPg: 19.6,
+  },
+  {
+    personId: 90202,
+    name: 'Felix Richter',
+    jerseyNo: '13',
+    teamSlot: 1,
+    games: 9,
+    pts: 136,
+    threeMade: 14,
+    ftMade: 20,
+    ftAtt: 27,
+    foulsPg: 1.8,
+    effPg: 17.2,
+  },
+  {
+    personId: 90203,
+    name: 'David Bauer',
+    jerseyNo: '22',
+    teamSlot: 1,
+    games: 8,
+    pts: 88,
+    threeMade: 4,
+    ftMade: 16,
+    ftAtt: 24,
+    foulsPg: 2.8,
+    effPg: 11.4,
+  },
+  {
+    personId: 90301,
+    name: 'Philipp Wagner',
+    jerseyNo: '5',
+    teamSlot: 2,
+    games: 10,
+    pts: 165,
+    threeMade: 27,
+    ftMade: 24,
+    ftAtt: 29,
+    foulsPg: 1.6,
+    effPg: 18.9,
+  },
+  {
+    personId: 90302,
+    name: 'Jan-Luca Wolf',
+    jerseyNo: '15',
+    teamSlot: 2,
+    games: 9,
+    pts: 121,
+    threeMade: 9,
+    ftMade: 22,
+    ftAtt: 32,
+    foulsPg: 2.4,
+    effPg: 14.9,
+  },
+  {
+    personId: 90401,
+    name: 'Tobias Schröder',
+    jerseyNo: '8',
+    teamSlot: 3,
+    games: 10,
+    pts: 158,
+    threeMade: 18,
+    ftMade: 30,
+    ftAtt: 38,
+    foulsPg: 2.0,
+    effPg: 17.8,
+  },
+  {
+    personId: 90402,
+    name: 'Fabian Neumann',
+    jerseyNo: '10',
+    teamSlot: 3,
+    games: 8,
+    pts: 106,
+    threeMade: 12,
+    ftMade: 14,
+    ftAtt: 20,
+    foulsPg: 2.2,
+    effPg: 14.1,
+  },
+  {
+    personId: 90501,
+    name: 'Sebastian Braun',
+    jerseyNo: '6',
+    teamSlot: 4,
+    games: 9,
+    pts: 139,
+    threeMade: 15,
+    ftMade: 26,
+    ftAtt: 34,
+    foulsPg: 2.5,
+    effPg: 15.8,
+  },
+  {
+    personId: 90601,
+    name: 'Julian Zimmermann',
+    jerseyNo: '12',
+    teamSlot: 5,
+    games: 10,
+    pts: 147,
+    threeMade: 19,
+    ftMade: 20,
+    ftAtt: 26,
+    foulsPg: 1.7,
+    effPg: 16.5,
+  },
+  {
+    personId: 90602,
+    name: 'Leon Hartmann',
+    jerseyNo: '3',
+    teamSlot: 5,
+    games: 4,
+    pts: 62,
+    threeMade: 8,
+    ftMade: 10,
+    ftAtt: 12,
+    foulsPg: 1.8,
+    effPg: 17.4,
+  },
+];
+
+function getMetricSortValue(
+  row: PlayerSeasonStatsRow,
+  metric: PlayerSortMetric,
+): number {
+  switch (metric) {
+    case 'pts':
+      return row.pts;
+    case 'effPg':
+      return row.effPg;
+    case 'threePg':
+      return row.threePg;
+    case 'threeMade':
+      return row.threeMade;
+    case 'ftPct':
+      return row.ftPct;
+    case 'foulsPg':
+      return row.foulsPg;
+    case 'rpg':
+      return row.rpg ?? 0;
+    case 'apg':
+      return row.apg ?? 0;
+    case 'spg':
+      return row.spg ?? 0;
+    case 'ppg':
+    default:
+      return row.ppg;
+  }
+}
+
+function buildSampleBoxscoreStatus(
+  leagueId: number,
+  dbbLeagueId: number,
+): LeagueBoxscoreStatusResponse {
+  return {
+    leagueId,
+    dbbLeagueId,
+    totalPlayedMatches: 24,
+    cachedBoxscores: 24,
+    missingBoxscores: 0,
+    queueStatus: 'complete',
+    activeRunId: null,
+    lastSyncedAt: new Date().toISOString(),
+  };
+}
+
+function buildAllSamplePlayerRows(
+  dashboard: LeagueDashboardResponse,
+): PlayerSeasonStatsRow[] {
+  const teams = dashboard.standings.overall;
+
+  if (teams.length === 0) {
+    return [];
+  }
+
+  return SAMPLE_PLAYER_BLUEPRINTS.map((bp) => {
+    const team = teams[bp.teamSlot % teams.length];
+    const teamId = team.teamId ?? team.teamDbbId;
+    const games = Math.max(1, bp.games);
+    const twoPts = Math.max(0, bp.pts - bp.threeMade * 3 - bp.ftMade);
+    const twoMade = Math.round(twoPts / 2);
+    const fouls = Math.round(bp.foulsPg * games);
+    const eff = Math.round(bp.effPg * games);
+
+    const ftPct =
+      bp.ftAtt > 0 ? Number(((bp.ftMade / bp.ftAtt) * 100).toFixed(1)) : 0;
+
+    return {
+      personId: bp.personId,
+      name: bp.name,
+      jerseyNo: bp.jerseyNo,
+      teamId,
+      teamName: team.teamName,
+      teamShortName: team.shortName ?? team.teamName.slice(0, 6),
+      games,
+      pts: bp.pts,
+      ppg: Number((bp.pts / games).toFixed(1)),
+      twoMade,
+      threeMade: bp.threeMade,
+      threePg: Number((bp.threeMade / games).toFixed(1)),
+      ftMade: bp.ftMade,
+      ftAtt: bp.ftAtt,
+      ftPct,
+      fouls,
+      foulsPg: bp.foulsPg,
+      eff,
+      effPg: bp.effPg,
+    };
+  });
+}
+
+function buildSampleLeaguePlayers(
+  leagueId: number,
+  query?: LeaguePlayersQuery,
+): LeaguePlayersResponse {
+  const dashboard = buildSampleDashboard(leagueId);
+  let rows = buildAllSamplePlayerRows(dashboard);
+  const q = query?.q?.trim().toLowerCase() ?? '';
+
+  if (q.length > 0) {
+    rows = rows.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        r.teamName.toLowerCase().includes(q) ||
+        r.teamShortName.toLowerCase().includes(q),
+    );
+  }
+
+  if (query?.teamId != null && Number.isFinite(query.teamId)) {
+    rows = rows.filter((r) => r.teamId === query.teamId);
+  }
+
+  if (query?.minGames != null && query.minGames > 1) {
+    const minG = query.minGames;
+    rows = rows.filter((r) => r.games >= minG);
+  }
+
+  const sortBy: PlayerSortMetric = query?.sortBy ?? 'ppg';
+  const sortDir = query?.sortDir ?? 'desc';
+
+  rows.sort((a, b) => {
+    const diff = getMetricSortValue(a, sortBy) - getMetricSortValue(b, sortBy);
+
+    if (diff !== 0) {
+      return sortDir === 'asc' ? diff : -diff;
+    }
+
+    return b.pts - a.pts;
+  });
+
+  return {
+    leagueId,
+    hasFullScouting: false,
+    boxscoreStatus: buildSampleBoxscoreStatus(leagueId, dashboard.league.dbbId),
+    players: rows,
+    anonymousCount: 3,
+  };
+}
+
+function buildSampleTeamRoster(
+  leagueId: number,
+  teamId: number,
+): TeamRosterResponse {
+  const dashboard = buildSampleDashboard(leagueId);
+  const allRows = buildAllSamplePlayerRows(dashboard);
+
+  const teamStanding =
+    dashboard.standings.overall.find((r) => r.teamId === teamId) ??
+    dashboard.standings.overall[0];
+
+  const resolvedTeamId = teamStanding?.teamId ?? teamId;
+  const resolvedTeamName = teamStanding?.teamName ?? `Team #${teamId}`;
+
+  const resolvedShortName =
+    teamStanding?.shortName ?? resolvedTeamName.slice(0, 6);
+
+  let rosterPlayers = allRows.filter((r) => r.teamId === resolvedTeamId);
+
+  if (rosterPlayers.length < 4) {
+    const extraTemplates: Array<{
+      idOffset: number;
+      name: string;
+      jerseyNo: string;
+      games: number;
+      pts: number;
+      threeMade: number;
+      ftMade: number;
+      ftAtt: number;
+      foulsPg: number;
+      effPg: number;
+    }> = [
+      {
+        idOffset: 1,
+        name: 'Lukas Schneider',
+        jerseyNo: '7',
+        games: 10,
+        pts: 168,
+        threeMade: 20,
+        ftMade: 28,
+        ftAtt: 35,
+        foulsPg: 1.9,
+        effPg: 19.2,
+      },
+      {
+        idOffset: 2,
+        name: 'Jonas Weber',
+        jerseyNo: '11',
+        games: 10,
+        pts: 124,
+        threeMade: 12,
+        ftMade: 20,
+        ftAtt: 28,
+        foulsPg: 2.2,
+        effPg: 14.5,
+      },
+      {
+        idOffset: 3,
+        name: 'Tim Becker',
+        jerseyNo: '14',
+        games: 9,
+        pts: 86,
+        threeMade: 5,
+        ftMade: 15,
+        ftAtt: 22,
+        foulsPg: 2.5,
+        effPg: 11.1,
+      },
+      {
+        idOffset: 4,
+        name: 'Niklas Hofmann',
+        jerseyNo: '4',
+        games: 7,
+        pts: 44,
+        threeMade: 6,
+        ftMade: 8,
+        ftAtt: 12,
+        foulsPg: 1.6,
+        effPg: 6.9,
+      },
+    ];
+
+    const existingIds = new Set(rosterPlayers.map((p) => p.personId));
+
+    for (const tpl of extraTemplates) {
+      const pid = resolvedTeamId * 100 + tpl.idOffset;
+
+      if (existingIds.has(pid)) {
+        continue;
+      }
+
+      const twoPts = Math.max(0, tpl.pts - tpl.threeMade * 3 - tpl.ftMade);
+      const twoMade = Math.round(twoPts / 2);
+      const fouls = Math.round(tpl.foulsPg * tpl.games);
+
+      rosterPlayers.push({
+        personId: pid,
+        name: tpl.name,
+        jerseyNo: tpl.jerseyNo,
+        teamId: resolvedTeamId,
+        teamName: resolvedTeamName,
+        teamShortName: resolvedShortName,
+        games: tpl.games,
+        pts: tpl.pts,
+        ppg: Number((tpl.pts / tpl.games).toFixed(1)),
+        twoMade,
+        threeMade: tpl.threeMade,
+        threePg: Number((tpl.threeMade / tpl.games).toFixed(1)),
+        ftMade: tpl.ftMade,
+        ftAtt: tpl.ftAtt,
+        ftPct:
+          tpl.ftAtt > 0
+            ? Number(((tpl.ftMade / tpl.ftAtt) * 100).toFixed(1))
+            : 0,
+        fouls,
+        foulsPg: tpl.foulsPg,
+        eff: Math.round(tpl.effPg * tpl.games),
+        effPg: tpl.effPg,
+      });
+    }
+  }
+
+  const hasZeroPointPlayer = rosterPlayers.some((p) => p.pts === 0);
+
+  if (!hasZeroPointPlayer) {
+    rosterPlayers = [
+      ...rosterPlayers,
+      {
+        personId: resolvedTeamId * 100 + 99,
+        name: 'Moritz Klein',
+        jerseyNo: '21',
+        teamId: resolvedTeamId,
+        teamName: resolvedTeamName,
+        teamShortName: resolvedShortName,
+        games: 3,
+        pts: 0,
+        ppg: 0,
+        twoMade: 0,
+        threeMade: 0,
+        threePg: 0,
+        ftMade: 0,
+        ftAtt: 0,
+        ftPct: 0,
+        fouls: 4,
+        foulsPg: 1.3,
+        eff: -2,
+        effPg: -0.7,
+      },
+    ];
+  }
+
+  rosterPlayers.sort((a, b) => b.pts - a.pts);
+
+  const anonymousSummary: PlayerSeasonStatsRow = {
+    personId: -1,
+    name: 'Anonyme Spieler (DSGVO)',
+    jerseyNo: null,
+    teamId: resolvedTeamId,
+    teamName: resolvedTeamName,
+    teamShortName: resolvedShortName,
+    isAnonymous: true,
+    games: 6,
+    pts: 28,
+    ppg: 4.7,
+    twoMade: 9,
+    threeMade: 2,
+    threePg: 0.3,
+    ftMade: 4,
+    ftAtt: 6,
+    ftPct: 66.7,
+    fouls: 11,
+    foulsPg: 1.8,
+    eff: 22,
+    effPg: 3.7,
+  };
+
+  return {
+    leagueId,
+    teamId: resolvedTeamId,
+    teamName: resolvedTeamName,
+    hasFullScouting: false,
+    boxscoreStatus: buildSampleBoxscoreStatus(leagueId, dashboard.league.dbbId),
+    players: rosterPlayers,
+    anonymousSummary,
+  };
+}
+
+function computePercentileRank(values: number[], target: number): number {
+  if (values.length <= 1) {
+    return 50;
+  }
+
+  const belowOrEqual = values.filter((v) => v <= target).length;
+
+  return Math.max(
+    1,
+    Math.min(99, Math.round((belowOrEqual / values.length) * 100)),
+  );
+}
+
+function buildSamplePlayerDetail(
+  leagueId: number,
+  personId: number,
+): PlayerDetailResponse {
+  const dashboard = buildSampleDashboard(leagueId);
+  const allPlayers = buildAllSamplePlayerRows(dashboard);
+
+  const player =
+    allPlayers.find((p) => p.personId === personId) ??
+    allPlayers[0] ?? {
+      personId,
+      name: `Spieler #${personId}`,
+      jerseyNo: '10',
+      teamId: dashboard.standings.overall[0]?.teamId ?? 11,
+      teamName: dashboard.standings.overall[0]?.teamName ?? 'MTV Stuttgart 1',
+      teamShortName: dashboard.standings.overall[0]?.shortName ?? 'MTV 1',
+      games: 8,
+      pts: 112,
+      ppg: 14.0,
+      twoMade: 32,
+      threeMade: 10,
+      threePg: 1.3,
+      ftMade: 18,
+      ftAtt: 24,
+      ftPct: 75.0,
+      fouls: 16,
+      foulsPg: 2.0,
+      eff: 120,
+      effPg: 15.0,
+    };
+
+  const opponents = dashboard.standings.overall.filter(
+    (t) => t.teamId !== player.teamId,
+  );
+
+  const gameLog: PlayerGameLogEntry[] = [];
+  const totalGames = Math.max(1, player.games);
+  const avgPts = player.ppg;
+  const variationPattern = [-4, 3, 6, -2, 1, 8, -3, 2, 5, -1];
+
+  for (let i = 0; i < totalGames; i++) {
+    const opp = opponents[i % Math.max(1, opponents.length)];
+    const delta = variationPattern[i % variationPattern.length];
+    const gamePts = player.pts === 0 ? 0 : Math.max(2, Math.round(avgPts + delta));
+
+    const threeMade =
+      gamePts === 0
+        ? 0
+        : Math.min(
+            Math.floor(gamePts / 3),
+            Math.max(0, Math.round(player.threePg + (i % 3 === 0 ? 1 : 0))),
+          );
+
+    const ftMade =
+      gamePts === 0
+        ? 0
+        : Math.min(gamePts - threeMade * 3, Math.round(player.ftMade / totalGames));
+
+    const ftAtt = ftMade + (i % 2);
+    const twoMade = Math.max(0, Math.floor((gamePts - threeMade * 3 - ftMade) / 2));
+    const exactPts = twoMade * 2 + threeMade * 3 + ftMade;
+    const fouls = Math.min(5, Math.max(0, Math.round(player.foulsPg + ((i % 3) - 1))));
+    const eff = exactPts + (i % 4) - (ftAtt - ftMade) - Math.floor(fouls / 2);
+    const isHome = i % 2 === 0;
+    const teamScore = 72 + (i % 5) * 4;
+    const oppScore = 66 + ((i + 2) % 5) * 3;
+
+    gameLog.push({
+      matchId: dashboard.matches[i % Math.max(1, dashboard.matches.length)]?.id ?? 1001 + i,
+      matchDay: i + 1,
+      kickoffDate: null,
+      opponentTeamId: opp?.teamId ?? 99,
+      opponentName: opp?.teamName ?? `Gegner #${i + 1}`,
+      opponentShortName: opp?.shortName ?? `G${i + 1}`,
+      isHome,
+      teamScore,
+      oppScore,
+      pts: exactPts,
+      twoMade,
+      threeMade,
+      ftMade,
+      ftAtt,
+      fouls,
+      eff,
+    });
+  }
+
+  const seasonHighPts = gameLog.reduce((max, g) => Math.max(max, g.pts), 0);
+  const doubleDigitGames = gameLog.filter((g) => g.pts >= 10).length;
+
+  const percentiles: PlayerPercentiles = {
+    ppg: computePercentileRank(
+      allPlayers.map((p) => p.ppg),
+      player.ppg,
+    ),
+    threePg: computePercentileRank(
+      allPlayers.map((p) => p.threePg),
+      player.threePg,
+    ),
+    ftPct: computePercentileRank(
+      allPlayers.map((p) => p.ftPct),
+      player.ftPct,
+    ),
+    effPg: computePercentileRank(
+      allPlayers.map((p) => p.effPg),
+      player.effPg,
+    ),
+    foulDiscipline: computePercentileRank(
+      allPlayers.map((p) => -p.foulsPg),
+      -player.foulsPg,
+    ),
+  };
+
+  return {
+    leagueId,
+    leagueName: dashboard.league.name,
+    hasFullScouting: false,
+    player,
+    percentiles,
+    seasonHighPts,
+    doubleDigitGames,
+    gameLog,
+  };
+}
+
+function isBoxscoreSyncActive(status?: BoxscoreSyncQueueStatus | null): boolean {
+  return status === 'queued' || status === 'running';
+}
+
+export interface UseLeaguePlayersResult {
+  data: LeaguePlayersResponse | null;
+  isLoading: boolean;
+  error: string | null;
+  isFallback: boolean;
+  refetch: () => void;
+}
+
+export function useLeaguePlayers(
+  leagueId: number,
+  query?: LeaguePlayersQuery,
+): UseLeaguePlayersResult {
+  const [data, setData] = React.useState<LeaguePlayersResponse | null>(null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isFallback, setIsFallback] = React.useState<boolean>(false);
+  const [refreshTick, setRefreshTick] = React.useState<number>(0);
+
+  const q = query?.q;
+  const teamId = query?.teamId;
+  const minGames = query?.minGames;
+  const sortBy = query?.sortBy;
+  const sortDir = query?.sortDir;
+
+  const isSilentRefreshRef = React.useRef<boolean>(false);
+  const lastCachedRef = React.useRef<number>(0);
+
+  const refetch = React.useCallback(() => {
+    isSilentRefreshRef.current = true;
+    setRefreshTick((prev) => prev + 1);
+  }, []);
+
+  React.useEffect(() => {
+    const abortController = new AbortController();
+
+    if (!isSilentRefreshRef.current) {
+      setIsLoading(true);
+    }
+
+    isSilentRefreshRef.current = false;
+    setError(null);
+
+    const fetchPlayers = async () => {
+      try {
+        const params = new URLSearchParams();
+
+        if (q && q.trim().length > 0) {
+          params.set('q', q.trim());
+        }
+
+        if (teamId != null && Number.isFinite(teamId)) {
+          params.set('teamId', String(teamId));
+        }
+
+        if (minGames != null && Number.isFinite(minGames) && minGames > 0) {
+          params.set('minGames', String(minGames));
+        }
+
+        if (sortBy) {
+          params.set('sortBy', sortBy);
+        }
+
+        if (sortDir) {
+          params.set('sortDir', sortDir);
+        }
+
+        const qs = params.toString();
+
+        const url = qs
+          ? `/api/leagues/${leagueId}/players?${qs}`
+          : `/api/leagues/${leagueId}/players`;
+
+        const res = await fetch(url, { signal: abortController.signal });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // SAFETY: /api/leagues/:leagueId/players returns LeaguePlayersResponse per NestJS contract
+        const json = (await res.json()) as LeaguePlayersResponse;
+
+        if (!abortController.signal.aborted) {
+          lastCachedRef.current = json.boxscoreStatus.cachedBoxscores;
+          setData(json);
+          setIsFallback(false);
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        const sample = buildSampleLeaguePlayers(leagueId, {
+          q,
+          teamId,
+          minGames,
+          sortBy,
+          sortDir,
+        });
+
+        lastCachedRef.current = sample.boxscoreStatus.cachedBoxscores;
+        setData(sample);
+        setIsFallback(true);
+        setIsLoading(false);
+
+        if (err instanceof Error) {
+          setError(err.message);
+        }
+      }
+    };
+
+    void fetchPlayers();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [leagueId, q, teamId, minGames, sortBy, sortDir, refreshTick]);
+
+  const queueStatus = data?.boxscoreStatus.queueStatus;
+
+  React.useEffect(() => {
+    if (isFallback || !isBoxscoreSyncActive(queueStatus)) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`/api/leagues/${leagueId}/boxscores/status`);
+
+        if (!res.ok || cancelled) {
+          return;
+        }
+
+        // SAFETY: /api/leagues/:leagueId/boxscores/status returns LeagueBoxscoreStatusResponse
+        const nextStatus = (await res.json()) as LeagueBoxscoreStatusResponse;
+
+        if (cancelled) {
+          return;
+        }
+
+        setData((prev) =>
+          prev ? { ...prev, boxscoreStatus: nextStatus } : prev,
+        );
+
+        const cachedIncreased =
+          nextStatus.cachedBoxscores > lastCachedRef.current;
+
+        const finished = !isBoxscoreSyncActive(nextStatus.queueStatus);
+
+        if (cachedIncreased || finished) {
+          lastCachedRef.current = nextStatus.cachedBoxscores;
+          isSilentRefreshRef.current = true;
+          setRefreshTick((prev) => prev + 1);
+        }
+      } catch {
+        // Ignore transient poll errors; next interval retries cleanly
+      }
+    };
+
+    const timer = setInterval(() => {
+      void pollStatus();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [leagueId, isFallback, queueStatus]);
+
+  return {
+    data,
+    isLoading,
+    error,
+    isFallback,
+    refetch,
+  };
+}
+
+export interface UseTeamRosterResult {
+  roster: TeamRosterResponse | null;
+  isLoading: boolean;
+  error: string | null;
+  isFallback: boolean;
+  refetch: () => void;
+}
+
+export function useTeamRoster(
+  leagueId: number,
+  teamId: number,
+): UseTeamRosterResult {
+  const [roster, setRoster] = React.useState<TeamRosterResponse | null>(null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isFallback, setIsFallback] = React.useState<boolean>(false);
+  const [refreshTick, setRefreshTick] = React.useState<number>(0);
+
+  const isSilentRefreshRef = React.useRef<boolean>(false);
+  const lastCachedRef = React.useRef<number>(0);
+
+  const refetch = React.useCallback(() => {
+    isSilentRefreshRef.current = true;
+    setRefreshTick((prev) => prev + 1);
+  }, []);
+
+  React.useEffect(() => {
+    const abortController = new AbortController();
+
+    if (!isSilentRefreshRef.current) {
+      setIsLoading(true);
+    }
+
+    isSilentRefreshRef.current = false;
+    setError(null);
+
+    const fetchRoster = async () => {
+      try {
+        const res = await fetch(
+          `/api/leagues/${leagueId}/teams/${teamId}/roster`,
+          {
+            signal: abortController.signal,
+          },
+        );
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // SAFETY: /api/leagues/:leagueId/teams/:teamId/roster returns TeamRosterResponse
+        const json = (await res.json()) as TeamRosterResponse;
+
+        if (!abortController.signal.aborted) {
+          lastCachedRef.current = json.boxscoreStatus.cachedBoxscores;
+          setRoster(json);
+          setIsFallback(false);
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        const sample = buildSampleTeamRoster(leagueId, teamId);
+        lastCachedRef.current = sample.boxscoreStatus.cachedBoxscores;
+        setRoster(sample);
+        setIsFallback(true);
+        setIsLoading(false);
+
+        if (err instanceof Error) {
+          setError(err.message);
+        }
+      }
+    };
+
+    void fetchRoster();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [leagueId, teamId, refreshTick]);
+
+  const queueStatus = roster?.boxscoreStatus.queueStatus;
+
+  React.useEffect(() => {
+    if (isFallback || !isBoxscoreSyncActive(queueStatus)) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`/api/leagues/${leagueId}/boxscores/status`);
+
+        if (!res.ok || cancelled) {
+          return;
+        }
+
+        // SAFETY: /api/leagues/:leagueId/boxscores/status returns LeagueBoxscoreStatusResponse
+        const nextStatus = (await res.json()) as LeagueBoxscoreStatusResponse;
+
+        if (cancelled) {
+          return;
+        }
+
+        setRoster((prev) =>
+          prev ? { ...prev, boxscoreStatus: nextStatus } : prev,
+        );
+
+        const cachedIncreased =
+          nextStatus.cachedBoxscores > lastCachedRef.current;
+
+        const finished = !isBoxscoreSyncActive(nextStatus.queueStatus);
+
+        if (cachedIncreased || finished) {
+          lastCachedRef.current = nextStatus.cachedBoxscores;
+          isSilentRefreshRef.current = true;
+          setRefreshTick((prev) => prev + 1);
+        }
+      } catch {
+        // Ignore transient poll errors; next interval retries cleanly
+      }
+    };
+
+    const timer = setInterval(() => {
+      void pollStatus();
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [leagueId, isFallback, queueStatus]);
+
+  return {
+    roster,
+    isLoading,
+    error,
+    isFallback,
+    refetch,
+  };
+}
+
+export interface UsePlayerDetailResult {
+  detail: PlayerDetailResponse | null;
+  isLoading: boolean;
+  error: string | null;
+  isFallback: boolean;
+}
+
+export function usePlayerDetail(
+  leagueId: number,
+  personId: number | null,
+): UsePlayerDetailResult {
+  const [detail, setDetail] = React.useState<PlayerDetailResponse | null>(null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isFallback, setIsFallback] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    if (personId == null || personId <= 0) {
+      setDetail(null);
+      setIsLoading(false);
+      setError(null);
+      setIsFallback(false);
+
+      return;
+    }
+
+    const abortController = new AbortController();
+    setIsLoading(true);
+    setError(null);
+
+    const fetchPlayer = async () => {
+      try {
+        const res = await fetch(
+          `/api/leagues/${leagueId}/players/${personId}`,
+          {
+            signal: abortController.signal,
+          },
+        );
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // SAFETY: /api/leagues/:leagueId/players/:personId returns PlayerDetailResponse
+        const json = (await res.json()) as PlayerDetailResponse;
+
+        if (!abortController.signal.aborted) {
+          setDetail(json);
+          setIsFallback(false);
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        setDetail(buildSamplePlayerDetail(leagueId, personId));
+        setIsFallback(true);
+        setIsLoading(false);
+
+        if (err instanceof Error) {
+          setError(err.message);
+        }
+      }
+    };
+
+    void fetchPlayer();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [leagueId, personId]);
 
   return {
     detail,

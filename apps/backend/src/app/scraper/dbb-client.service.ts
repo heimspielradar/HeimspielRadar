@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { MatchQuarterScoresRow } from '../database/schema';
 
 export interface DbbTeam {
   seasonTeamId?: number;
@@ -180,6 +181,117 @@ export interface DbbCompetitionActualResponse {
   };
 }
 
+export interface DbbBoxscorePlayerPerson {
+  id?: number | null;
+  vorname?: string | null;
+  nachname?: string | null;
+  anonym?: boolean | null;
+}
+
+export interface DbbBoxscorePlayer {
+  playerId?: number | null;
+  no?: string | null;
+  person?: DbbBoxscorePlayerPerson | null;
+  anonym?: boolean | null;
+}
+
+export interface DbbBoxscorePlayerStat {
+  esz?: number | null;
+  pts?: number | null;
+  twoPoints?: DbbShotStatistic | null;
+  threePoints?: DbbShotStatistic | null;
+  wt?: DbbShotStatistic | null;
+  onePoints?: DbbShotStatistic | null;
+  ro?: number | null;
+  rd?: number | null;
+  rt?: number | null;
+  as?: number | null;
+  st?: number | null;
+  to?: number | null;
+  bs?: number | null;
+  fouls?: number | null;
+  eff?: number | null;
+  player?: DbbBoxscorePlayer | null;
+  isf?: boolean | null;
+}
+
+export interface DbbBoxscoreMatchResult {
+  heimEndstand?: number | null;
+  gastEndstand?: number | null;
+  heimHalbzeitstand?: number | null;
+  gastHalbzeitstand?: number | null;
+  heimV1stand?: number | null;
+  gastV1stand?: number | null;
+  heimV3stand?: number | null;
+  gastV3stand?: number | null;
+  heimV4stand?: number | null;
+  gastV4stand?: number | null;
+  heimOt1stand?: number | null;
+  gastOt1stand?: number | null;
+  heimOt2stand?: number | null;
+  gastOt2stand?: number | null;
+}
+
+export interface DbbBoxscorePayload {
+  homePlayerStats?: DbbBoxscorePlayerStat[] | null;
+  guestPlayerStats?: DbbBoxscorePlayerStat[] | null;
+  homeTeamStats?: DbbBoxscorePlayerStat | null;
+  guestTeamStats?: DbbBoxscorePlayerStat | null;
+  homeTotalStats?: DbbBoxscorePlayerStat | null;
+  guestTotalStats?: DbbBoxscorePlayerStat | null;
+}
+
+export interface DbbBoxscoreResponse {
+  status?: string;
+  message?: string;
+  data?: {
+    ligaData?: DbbLigaData | null;
+    matchId?: number;
+    matchDay?: number;
+    result?: string | null;
+    ergebnisbestaetigt?: boolean | null;
+    statisticType?: number | null;
+    matchResult?: DbbBoxscoreMatchResult | null;
+    matchBoxscore?: DbbBoxscorePayload | null;
+  } | null;
+}
+
+/**
+ * Extracts per-quarter scores from a DBB boxscore matchResult.
+ * NOTE: In the DBB boxscore payload, heimHalbzeitstand / gastHalbzeitstand
+ * holds the Q2 quarter score (not cumulative halftime).
+ */
+export function extractQuarterScores(
+  matchResult?: DbbBoxscoreMatchResult | null
+): MatchQuarterScoresRow | null {
+  if (!matchResult) {
+    return null;
+  }
+
+  const scores: MatchQuarterScoresRow = {
+    homeQ1: matchResult.heimV1stand ?? null,
+    guestQ1: matchResult.gastV1stand ?? null,
+    homeQ2: matchResult.heimHalbzeitstand ?? null,
+    guestQ2: matchResult.gastHalbzeitstand ?? null,
+    homeQ3: matchResult.heimV3stand ?? null,
+    guestQ3: matchResult.gastV3stand ?? null,
+    homeQ4: matchResult.heimV4stand ?? null,
+    guestQ4: matchResult.gastV4stand ?? null,
+    homeOt1: matchResult.heimOt1stand ?? null,
+    guestOt1: matchResult.gastOt1stand ?? null,
+    homeOt2: matchResult.heimOt2stand ?? null,
+    guestOt2: matchResult.gastOt2stand ?? null,
+  };
+
+  const hasAnyScore = Object.values(scores).some((val) => val !== null);
+
+  if (!hasAnyScore) {
+    return null;
+  }
+
+  return scores;
+}
+
 @Injectable()
 export class DbbClientService {
   private readonly logger = new Logger(DbbClientService.name);
@@ -258,6 +370,19 @@ export class DbbClientService {
     return this.fetchJson<DbbMatchInfoResponse>(
       url,
       `Failed to fetch matchInfo for match ${matchId}`
+    );
+  }
+
+  /**
+   * Fetches full match boxscore (quarter scores + home/guest player stats) for a played match.
+   */
+  async fetchMatchBoxscore(matchId: number): Promise<DbbBoxscoreResponse> {
+    const url = `${this.baseUrl}/rest/match/id/${matchId}/boxscore`;
+    this.logger.debug(`Fetching boxscore for match: ${matchId}`);
+
+    return this.fetchJson<DbbBoxscoreResponse>(
+      url,
+      `Failed to fetch boxscore for match ${matchId}`
     );
   }
 

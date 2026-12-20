@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../database/database.module';
 import { PushModule } from '../push/push.module';
+import { BoxscoreSyncService } from './boxscore-sync.service';
 import { DbbClientService } from './dbb-client.service';
 import { GeocoderService } from './geocoder.service';
 import { ScraperAuthGuard } from './scraper-auth.guard';
@@ -17,6 +18,7 @@ import { TopMatchScoringService } from './top-match-scoring.service';
     DbbClientService,
     GeocoderService,
     ScraperService,
+    BoxscoreSyncService,
     ScraperSchedulerService,
     ScraperAuthGuard,
     TelegramNotifierService,
@@ -24,6 +26,7 @@ import { TopMatchScoringService } from './top-match-scoring.service';
   ],
   exports: [
     ScraperService,
+    BoxscoreSyncService,
     DbbClientService,
     GeocoderService,
     ScraperSchedulerService,
