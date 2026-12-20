@@ -11,24 +11,37 @@ import {
   asc,
   eq,
   ilike,
+  inArray,
   or,
   sql,
   SQL,
 } from 'drizzle-orm';
 import {
   FormResult,
+  getUpcomingCutoffBerlin,
+  isMatchUpcoming,
   LeagueAverages,
   LeagueDashboardResponse,
   LeaguesQuery,
   LeagueSummary,
   Match,
+  MatchQuarterScores,
   RankHistoryEntry,
   RankHistoryPoint,
   StandingsRow,
   Team,
+  TeamCompetitionInfo,
   TeamDetailResponse,
   TeamGameMargin,
+  TeamMatchSnippet,
+  TeamQuarterAverage,
+  TeamQuarterStats,
+  TeamRecordHighlight,
+  TeamRecordsAndStreaks,
   TeamShootingStats,
+  TeamsQuery,
+  TeamSummary,
+  TeamSummaryStanding,
 } from '@sundayleague/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import {
@@ -75,10 +88,324 @@ interface RawTableWrapper {
   entries?: unknown;
 }
 
+interface LeagueRowRecord {
+  id: number;
+  dbbId: number;
+  name: string;
+  seasonId: number | null;
+  seasonName: string | null;
+  verbandName: string | null;
+  skName: string | null;
+  akName: string | null;
+  geschlecht: string | null;
+  rawData: LeagueRawData | null;
+}
+
+interface TeamQuarterMatchInput {
+  homeTeamId: number;
+  guestTeamId: number;
+  quarterScores?: MatchQuarterScores | null;
+}
+
 const TEAM_STATS_CACHE_TTL_MS = 45 * 60 * 1000;
+const DEFAULT_TEAMS_LIMIT = 60;
+const MAX_TEAMS_LIMIT = 120;
+const MAX_SUMMARY_TEAM_IDS = 50;
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+/**
+ * Returns true if the league name indicates a cup / Pokal competition rather than a regular league.
+ */
+export function isCupLeagueName(name?: string | null): boolean {
+  if (!name) {
+    return false;
+  }
+
+  return /pokal|\bcup\b/i.test(name);
+}
+
+function isFiniteQuarterNumber(
+  value: number | null | undefined
+): value is number {
+  return value !== null && value !== undefined && Number.isFinite(value);
+}
+
+/**
+ * Computes average points scored, conceded, and differential per quarter (Q1–Q4)
+ * plus first-half and second-half differentials from matches with complete Q1–Q4 data.
+ */
+export function computeTeamQuarterStats(
+  teamId: number,
+  leagueMatches: TeamQuarterMatchInput[]
+): TeamQuarterStats {
+  const sumFor = [0, 0, 0, 0];
+  const sumAgainst = [0, 0, 0, 0];
+  let sampleSize = 0;
+
+  for (const m of leagueMatches) {
+    const isHome = m.homeTeamId === teamId;
+    const isGuest = m.guestTeamId === teamId;
+
+    if (!isHome && !isGuest) {
+      continue;
+    }
+
+    const qs = m.quarterScores;
+
+    if (!qs) {
+      continue;
+    }
+
+    if (
+      !isFiniteQuarterNumber(qs.homeQ1) ||
+      !isFiniteQuarterNumber(qs.guestQ1) ||
+      !isFiniteQuarterNumber(qs.homeQ2) ||
+      !isFiniteQuarterNumber(qs.guestQ2) ||
+      !isFiniteQuarterNumber(qs.homeQ3) ||
+      !isFiniteQuarterNumber(qs.guestQ3) ||
+      !isFiniteQuarterNumber(qs.homeQ4) ||
+      !isFiniteQuarterNumber(qs.guestQ4)
+    ) {
+      continue;
+    }
+
+    const homeQuarters = [qs.homeQ1, qs.homeQ2, qs.homeQ3, qs.homeQ4];
+    const guestQuarters = [qs.guestQ1, qs.guestQ2, qs.guestQ3, qs.guestQ4];
+
+    for (let i = 0; i < 4; i++) {
+      sumFor[i] += isHome ? homeQuarters[i] : guestQuarters[i];
+      sumAgainst[i] += isHome ? guestQuarters[i] : homeQuarters[i];
+    }
+
+    sampleSize += 1;
+  }
+
+  const labels: Array<'Q1' | 'Q2' | 'Q3' | 'Q4'> = ['Q1', 'Q2', 'Q3', 'Q4'];
+  const quarters: TeamQuarterAverage[] = [];
+
+  for (let i = 0; i < 4; i++) {
+    if (sampleSize === 0) {
+      quarters.push({
+        label: labels[i],
+        ptsFor: 0,
+        ptsAgainst: 0,
+        diff: 0,
+      });
+      continue;
+    }
+
+    const ptsFor = round1(sumFor[i] / sampleSize);
+    const ptsAgainst = round1(sumAgainst[i] / sampleSize);
+    const diff = round1(ptsFor - ptsAgainst);
+
+    quarters.push({
+      label: labels[i],
+      ptsFor,
+      ptsAgainst,
+      diff,
+    });
+  }
+
+  const firstHalfDiff = round1(quarters[0].diff + quarters[1].diff);
+  const secondHalfDiff = round1(quarters[2].diff + quarters[3].diff);
+
+  return {
+    sampleSize,
+    quarters,
+    firstHalfDiff,
+    secondHalfDiff,
+  };
+}
+
+function toRecordHighlight(margin: TeamGameMargin): TeamRecordHighlight {
+  return {
+    matchId: margin.matchId,
+    matchDay: margin.matchDay,
+    kickoffDate: margin.kickoffDate,
+    opponentTeamId: margin.opponentTeamId,
+    opponentName: margin.opponentName,
+    opponentShortName: margin.opponentShortName,
+    isHome: margin.isHome,
+    ptsFor: margin.ptsFor,
+    ptsAgainst: margin.ptsAgainst,
+    margin: margin.margin,
+  };
+}
+
+/**
+ * Computes streaks, biggest win, closest loss, crunch-time (<= 5 pts) record,
+ * and average scoring margin from chronologically ordered team game margins.
+ */
+export function computeTeamRecordsAndStreaks(
+  margins: TeamGameMargin[]
+): TeamRecordsAndStreaks {
+  if (margins.length === 0) {
+    return {
+      currentStreak: null,
+      longestWinStreak: 0,
+      longestLossStreak: 0,
+      biggestWin: null,
+      closestLoss: null,
+      crunchTimeWins: 0,
+      crunchTimeLosses: 0,
+      avgMargin: 0,
+    };
+  }
+
+  let runWin = 0;
+  let runLoss = 0;
+  let longestWinStreak = 0;
+  let longestLossStreak = 0;
+  let biggestWin: TeamRecordHighlight | null = null;
+  let closestLoss: TeamRecordHighlight | null = null;
+  let crunchTimeWins = 0;
+  let crunchTimeLosses = 0;
+  let marginSum = 0;
+
+  for (const game of margins) {
+    marginSum += game.margin;
+
+    if (game.result === 'W') {
+      runWin += 1;
+      runLoss = 0;
+
+      if (runWin > longestWinStreak) {
+        longestWinStreak = runWin;
+      }
+    } else {
+      runLoss += 1;
+      runWin = 0;
+
+      if (runLoss > longestLossStreak) {
+        longestLossStreak = runLoss;
+      }
+    }
+
+    if (game.margin > 0) {
+      if (!biggestWin || game.margin > biggestWin.margin) {
+        biggestWin = toRecordHighlight(game);
+      }
+
+      if (game.margin <= 5) {
+        crunchTimeWins += 1;
+      }
+    } else if (game.margin < 0) {
+      if (
+        !closestLoss ||
+        Math.abs(game.margin) < Math.abs(closestLoss.margin)
+      ) {
+        closestLoss = toRecordHighlight(game);
+      }
+
+      if (Math.abs(game.margin) <= 5) {
+        crunchTimeLosses += 1;
+      }
+    }
+  }
+
+  const lastGame = margins[margins.length - 1];
+
+  const currentStreak = {
+    type: lastGame.result,
+    count: lastGame.result === 'W' ? runWin : runLoss,
+  };
+
+  return {
+    currentStreak,
+    longestWinStreak,
+    longestLossStreak,
+    biggestWin,
+    closestLoss,
+    crunchTimeWins,
+    crunchTimeLosses,
+    avgMargin: round1(marginSum / margins.length),
+  };
+}
+
+function compareCompetitions(
+  a: TeamCompetitionInfo,
+  b: TeamCompetitionInfo
+): number {
+  if (a.isCup !== b.isCup) {
+    return a.isCup ? 1 : -1;
+  }
+
+  if (b.matchCount !== a.matchCount) {
+    return b.matchCount - a.matchCount;
+  }
+
+  return a.name.localeCompare(b.name);
+}
+
+function buildTeamCompetitionsFromMatches(
+  teamMatches: Match[]
+): TeamCompetitionInfo[] {
+  const byLeagueId = new Map<number, TeamCompetitionInfo>();
+
+  for (const m of teamMatches) {
+    const existing = byLeagueId.get(m.leagueId);
+
+    if (existing) {
+      existing.matchCount += 1;
+      continue;
+    }
+
+    const league = m.league;
+    const name = league?.name ?? `Liga ${m.leagueId}`;
+
+    byLeagueId.set(m.leagueId, {
+      leagueId: m.leagueId,
+      dbbId: league?.dbbId ?? m.leagueId,
+      name,
+      seasonName: league?.seasonName ?? null,
+      verbandName: league?.verbandName ?? null,
+      skName: league?.skName ?? null,
+      akName: league?.akName ?? null,
+      geschlecht: league?.geschlecht ?? null,
+      isCup: isCupLeagueName(name),
+      matchCount: 1,
+    });
+  }
+
+  return Array.from(byLeagueId.values()).sort(compareCompetitions);
+}
+
+function buildTeamMatchSnippet(
+  teamId: number,
+  match: Match
+): TeamMatchSnippet {
+  const isHome = match.homeTeam.id === teamId;
+  const opponent = isHome ? match.guestTeam : match.homeTeam;
+  const score = parseMatchScore(match.result);
+
+  let teamOutcome: FormResult | null = null;
+
+  if (score) {
+    const teamPts = isHome ? score.homePts : score.guestPts;
+    const oppPts = isHome ? score.guestPts : score.homePts;
+
+    teamOutcome = teamPts > oppPts ? 'W' : 'L';
+  }
+
+  return {
+    matchId: match.id,
+    leagueId: match.leagueId,
+    leagueName: match.league?.name ?? '',
+    matchDay: match.matchDay,
+    kickoffDate: match.kickoffDate ?? null,
+    kickoffTime: match.kickoffTime ?? null,
+    isHome,
+    opponentTeamId: opponent.id,
+    opponentName: opponent.name,
+    opponentShortName: opponent.shortName || opponent.name,
+    result: match.result ?? null,
+    teamOutcome,
+    venueName: match.venue?.name ?? null,
+    venueCity: match.venue?.city || null,
+  };
 }
 
 /**
@@ -550,6 +877,21 @@ export class LeagueStatsService {
           (matchedTeam.dbbId > 0 && stat.teamDbbId === matchedTeam.dbbId)
       ) ?? null;
 
+    const allCompetitionMatches = await this.loadMatchesForTeams([
+      matchedTeam.id,
+    ]);
+
+    const quarterRows = await this.loadTeamQuarterRows(
+      dashboard.league.id,
+      matchedTeam.id
+    );
+
+    const rankHistoryEntry = dashboard.rankHistory.find(
+      (entry) =>
+        entry.teamId === matchedTeam.id ||
+        (matchedTeam.dbbId > 0 && entry.teamDbbId === matchedTeam.dbbId)
+    );
+
     return {
       league: dashboard.league,
       team: {
@@ -567,7 +909,487 @@ export class LeagueStatsService {
       hasFullScouting: dashboard.hasFullScouting,
       margins,
       matches: teamMatches,
+      competitions: buildTeamCompetitionsFromMatches(allCompetitionMatches),
+      rankHistory: rankHistoryEntry?.ranks ?? [],
+      quarterStats: computeTeamQuarterStats(matchedTeam.id, quarterRows),
+      records: computeTeamRecordsAndStreaks(margins),
+      allCompetitionMatches,
     };
+  }
+
+  /**
+   * Resolves the canonical Team Detail for a team: uses the explicit leagueId when given,
+   * otherwise prefers the non-cup league with the most matches, falling back to teams.leagueId.
+   */
+  async getCanonicalTeamDetail(
+    teamId: number,
+    leagueId?: number
+  ): Promise<TeamDetailResponse> {
+    if (!this.db) {
+      throw new Error(
+        'Database is not configured! Please configure DATABASE_URL in .env.'
+      );
+    }
+
+    const [teamRow] = await this.db
+      .select({ id: teams.id, leagueId: teams.leagueId })
+      .from(teams)
+      .where(eq(teams.id, teamId))
+      .limit(1);
+
+    if (!teamRow) {
+      throw new NotFoundException(`Team with ID ${teamId} not found`);
+    }
+
+    if (leagueId !== undefined) {
+      return this.getTeamDetail(leagueId, teamRow.id);
+    }
+
+    const teamMatches = await this.loadMatchesForTeams([teamRow.id]);
+    const competitions = buildTeamCompetitionsFromMatches(teamMatches);
+    const resolvedLeagueId = competitions[0]?.leagueId ?? teamRow.leagueId;
+
+    if (resolvedLeagueId === null || resolvedLeagueId === undefined) {
+      throw new NotFoundException(`No league found for team ${teamId}`);
+    }
+
+    return this.getTeamDetail(resolvedLeagueId, teamRow.id);
+  }
+
+  /**
+   * Searches teams by multi-token text (team and league metadata), optional PostGIS radius
+   * around home venues, and league attribute filters. Results are hydrated in batched queries.
+   */
+  async findTeams(query: TeamsQuery = {}): Promise<TeamSummary[]> {
+    if (!this.db) {
+      throw new Error(
+        'Database is not configured! Please configure DATABASE_URL in .env.'
+      );
+    }
+
+    const limit = Math.min(
+      MAX_TEAMS_LIMIT,
+      Math.max(
+        1,
+        query.limit !== undefined && Number.isFinite(query.limit)
+          ? Math.floor(query.limit)
+          : DEFAULT_TEAMS_LIMIT
+      )
+    );
+
+    const skSql = sql`coalesce(${leagues.skName}, ${leagues.rawData}->>'skName')`;
+    const akSql = sql`coalesce(${leagues.akName}, ${leagues.rawData}->>'akName')`;
+    const genderSql = sql`coalesce(${leagues.geschlecht}, ${leagues.rawData}->>'geschlecht')`;
+    const conditions: SQL[] = [];
+
+    const tokens = (query.q ?? '').trim().split(/\s+/).filter(Boolean);
+
+    for (const token of tokens) {
+      const pattern = `%${token}%`;
+
+      const condition = or(
+        ilike(teams.name, pattern),
+        ilike(teams.shortName, pattern),
+        ilike(leagues.name, pattern),
+        ilike(leagues.verbandName, pattern),
+        ilike(akSql, pattern),
+        ilike(skSql, pattern)
+      );
+
+      if (condition) {
+        conditions.push(condition);
+      }
+    }
+
+    const attributeFilters: Array<[SQL, string | undefined]> = [
+      [sql`${leagues.verbandName}`, query.verband],
+      [genderSql, query.gender],
+      [akSql, query.ageClass],
+      [skSql, query.skillLevel],
+    ];
+
+    for (const [column, value] of attributeFilters) {
+      const trimmed = value?.trim();
+
+      if (trimmed) {
+        conditions.push(ilike(column, `%${trimmed}%`));
+      }
+    }
+
+    const hasSpatial =
+      query.lat !== undefined &&
+      query.lng !== undefined &&
+      Number.isFinite(query.lat) &&
+      Number.isFinite(query.lng);
+
+    const distanceByTeamId = new Map<number, number>();
+    let rows: Array<{ id: number; nearestDistanceKm?: number | string | null }>;
+
+    if (hasSpatial) {
+      const radiusKm =
+        query.radiusKm !== undefined && Number.isFinite(query.radiusKm)
+          ? query.radiusKm
+          : 30;
+
+      const originPoint = sql`ST_SetSRID(ST_MakePoint(${query.lng}, ${query.lat}), 4326)::geography`;
+
+      const nearestDistanceSql = sql<number | null>`(
+        SELECT round((min(ST_Distance(${venues.location}, ${originPoint})) / 1000.0)::numeric, 1)
+        FROM ${matches}
+        INNER JOIN ${venues} ON ${venues.id} = ${matches.venueId}
+        WHERE ${matches.homeTeamId} = ${teams.id}
+      )`;
+
+      conditions.push(sql`EXISTS (
+        SELECT 1 FROM ${matches}
+        INNER JOIN ${venues} ON ${venues.id} = ${matches.venueId}
+        WHERE ${matches.homeTeamId} = ${teams.id}
+          AND ST_DWithin(${venues.location}, ${originPoint}, ${radiusKm * 1000})
+      )`);
+
+      rows = await this.db
+        .select({ id: teams.id, nearestDistanceKm: nearestDistanceSql })
+        .from(teams)
+        .leftJoin(leagues, eq(teams.leagueId, leagues.id))
+        .where(and(...conditions))
+        .orderBy(asc(nearestDistanceSql), asc(teams.name))
+        .limit(limit);
+
+      for (const row of rows) {
+        if (row.nearestDistanceKm !== null && row.nearestDistanceKm !== undefined) {
+          distanceByTeamId.set(row.id, round1(Number(row.nearestDistanceKm)));
+        }
+      }
+    } else {
+      rows = await this.db
+        .select({ id: teams.id })
+        .from(teams)
+        .leftJoin(leagues, eq(teams.leagueId, leagues.id))
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(asc(teams.name))
+        .limit(limit);
+    }
+
+    return this.hydrateTeamSummaries(
+      rows.map((row) => row.id),
+      distanceByTeamId
+    );
+  }
+
+  /**
+   * Returns hydrated team summaries for explicit team IDs (max 50), preserving request order.
+   */
+  async findTeamSummariesByIds(teamIds: number[]): Promise<TeamSummary[]> {
+    if (!this.db) {
+      throw new Error(
+        'Database is not configured! Please configure DATABASE_URL in .env.'
+      );
+    }
+
+    const uniqueIds = Array.from(new Set(teamIds)).slice(
+      0,
+      MAX_SUMMARY_TEAM_IDS
+    );
+
+    return this.hydrateTeamSummaries(uniqueIds, new Map());
+  }
+
+  private async queryMatches(where: SQL | undefined): Promise<Match[]> {
+    if (!this.db) {
+      return [];
+    }
+
+    const homeTeam = aliasedTable(teams, 'home_team');
+    const guestTeam = aliasedTable(teams, 'guest_team');
+
+    const rows = await this.db
+      .select({
+        match: matches,
+        league: leagues,
+        homeTeam,
+        guestTeam,
+        venue: venues,
+      })
+      .from(matches)
+      .innerJoin(leagues, eq(matches.leagueId, leagues.id))
+      .innerJoin(homeTeam, eq(matches.homeTeamId, homeTeam.id))
+      .innerJoin(guestTeam, eq(matches.guestTeamId, guestTeam.id))
+      .leftJoin(venues, eq(matches.venueId, venues.id))
+      .where(where)
+      .orderBy(
+        asc(matches.kickoffDate),
+        asc(matches.kickoffTime),
+        asc(matches.matchDay),
+        asc(matches.id)
+      );
+
+    return rows
+      .map((row) =>
+        this.matchesService.mapRelationalMatch({
+          match: row.match,
+          league: row.league,
+          homeTeam: row.homeTeam,
+          guestTeam: row.guestTeam,
+          venue: row.venue,
+        })
+      )
+      .sort(compareMatchesChronologically);
+  }
+
+  private loadMatchesForTeams(teamIds: number[]): Promise<Match[]> {
+    if (teamIds.length === 0) {
+      return Promise.resolve([]);
+    }
+
+    return this.queryMatches(
+      or(
+        inArray(matches.homeTeamId, teamIds),
+        inArray(matches.guestTeamId, teamIds)
+      )
+    );
+  }
+
+  private async loadTeamQuarterRows(
+    leagueId: number,
+    teamId: number
+  ): Promise<TeamQuarterMatchInput[]> {
+    if (!this.db) {
+      return [];
+    }
+
+    const rows = await this.db
+      .select({
+        homeTeamId: matches.homeTeamId,
+        guestTeamId: matches.guestTeamId,
+        quarterScores: matches.quarterScores,
+      })
+      .from(matches)
+      .where(
+        and(
+          eq(matches.leagueId, leagueId),
+          or(eq(matches.homeTeamId, teamId), eq(matches.guestTeamId, teamId))
+        )
+      )
+      .orderBy(asc(matches.id));
+
+    return rows;
+  }
+
+  private async loadLeagueRows(
+    leagueIds: number[]
+  ): Promise<Map<number, LeagueRowRecord>> {
+    const result = new Map<number, LeagueRowRecord>();
+
+    if (!this.db || leagueIds.length === 0) {
+      return result;
+    }
+
+    const rows = await this.db
+      .select({
+        id: leagues.id,
+        dbbId: leagues.dbbId,
+        name: leagues.name,
+        seasonId: leagues.seasonId,
+        seasonName: leagues.seasonName,
+        verbandName: leagues.verbandName,
+        skName: sql<string | null>`coalesce(${leagues.skName}, ${leagues.rawData}->>'skName')`,
+        akName: sql<string | null>`coalesce(${leagues.akName}, ${leagues.rawData}->>'akName')`,
+        geschlecht: sql<string | null>`coalesce(${leagues.geschlecht}, ${leagues.rawData}->>'geschlecht')`,
+        rawData: leagues.rawData,
+      })
+      .from(leagues)
+      .where(inArray(leagues.id, leagueIds));
+
+    for (const row of rows) {
+      result.set(row.id, row);
+    }
+
+    return result;
+  }
+
+  /**
+   * Hydrates team summaries with batched queries (teams, their matches, league rows,
+   * and primary-league matches) instead of per-team lookups.
+   */
+  private async hydrateTeamSummaries(
+    teamIds: number[],
+    distanceByTeamId: Map<number, number>
+  ): Promise<TeamSummary[]> {
+    if (!this.db || teamIds.length === 0) {
+      return [];
+    }
+
+    const teamRows = await this.db
+      .select({
+        id: teams.id,
+        dbbId: teams.dbbId,
+        name: teams.name,
+        shortName: teams.shortName,
+        clubId: teams.clubId,
+        leagueId: teams.leagueId,
+      })
+      .from(teams)
+      .where(inArray(teams.id, teamIds));
+
+    const teamRowById = new Map(teamRows.map((row) => [row.id, row]));
+    const allTeamMatches = await this.loadMatchesForTeams(teamRows.map((r) => r.id));
+
+    const matchesByTeamId = new Map<number, Match[]>();
+
+    for (const m of allTeamMatches) {
+      for (const id of new Set([m.homeTeam.id, m.guestTeam.id])) {
+        if (!teamRowById.has(id)) {
+          continue;
+        }
+
+        const list = matchesByTeamId.get(id) ?? [];
+
+        list.push(m);
+        matchesByTeamId.set(id, list);
+      }
+    }
+
+    const competitionsByTeamId = new Map<number, TeamCompetitionInfo[]>();
+    const primaryLeagueIdByTeamId = new Map<number, number>();
+
+    for (const row of teamRows) {
+      const competitions = buildTeamCompetitionsFromMatches(
+        matchesByTeamId.get(row.id) ?? []
+      );
+
+      const primaryLeagueId = competitions[0]?.leagueId ?? row.leagueId;
+
+      competitionsByTeamId.set(row.id, competitions);
+
+      if (primaryLeagueId !== null && primaryLeagueId !== undefined) {
+        primaryLeagueIdByTeamId.set(row.id, primaryLeagueId);
+      }
+    }
+
+    const primaryLeagueIds = Array.from(
+      new Set(primaryLeagueIdByTeamId.values())
+    );
+
+    const leagueRows = await this.loadLeagueRows(primaryLeagueIds);
+
+    const leagueMatches =
+      primaryLeagueIds.length > 0
+        ? await this.queryMatches(inArray(matches.leagueId, primaryLeagueIds))
+        : [];
+
+    const matchesByLeagueId = new Map<number, Match[]>();
+
+    for (const m of leagueMatches) {
+      const list = matchesByLeagueId.get(m.leagueId) ?? [];
+
+      list.push(m);
+      matchesByLeagueId.set(m.leagueId, list);
+    }
+
+    const standingsByLeagueId = new Map<number, StandingsRow[]>();
+
+    for (const leagueId of primaryLeagueIds) {
+      const leagueRow = leagueRows.get(leagueId);
+
+      if (!leagueRow) {
+        continue;
+      }
+
+      standingsByLeagueId.set(
+        leagueId,
+        this.computeOverallStandings(
+          leagueRow,
+          matchesByLeagueId.get(leagueId) ?? []
+        )
+      );
+    }
+
+    const cutoff = getUpcomingCutoffBerlin();
+    const summaries: TeamSummary[] = [];
+
+    for (const id of teamIds) {
+      const row = teamRowById.get(id);
+      const primaryLeagueId = primaryLeagueIdByTeamId.get(id);
+
+      const leagueRow =
+        primaryLeagueId !== undefined ? leagueRows.get(primaryLeagueId) : undefined;
+
+      if (!row || primaryLeagueId === undefined || !leagueRow) {
+        continue;
+      }
+
+      const teamMatches = matchesByTeamId.get(id) ?? [];
+
+      const standingRow = (standingsByLeagueId.get(primaryLeagueId) ?? []).find(
+        (s) => s.teamId === id || (row.dbbId > 0 && s.teamDbbId === row.dbbId)
+      );
+
+      const nextMatch = teamMatches.find((m) => isMatchUpcoming(m, cutoff));
+
+      const playedMatches = teamMatches.filter(
+        (m) => parseMatchScore(m.result) !== null
+      );
+
+      const lastMatch = playedMatches[playedMatches.length - 1];
+
+      const standing: TeamSummaryStanding | null = standingRow
+        ? {
+            rank: standingRow.rank,
+            games: standingRow.games,
+            wins: standingRow.wins,
+            losses: standingRow.losses,
+            ppg: standingRow.ppg,
+            oppg: standingRow.oppg,
+            diff: standingRow.diff,
+            form: standingRow.form ?? [],
+          }
+        : null;
+
+      const distance = distanceByTeamId.get(id);
+
+      const summary: TeamSummary = {
+        teamId: row.id,
+        dbbId: row.dbbId,
+        name: row.name,
+        shortName: row.shortName ?? null,
+        clubId: row.clubId ?? null,
+        primaryLeague: this.matchesService.mapLeague(leagueRow),
+        competitions: competitionsByTeamId.get(id) ?? [],
+        standing,
+        nextMatch: nextMatch ? buildTeamMatchSnippet(id, nextMatch) : null,
+        lastMatch: lastMatch ? buildTeamMatchSnippet(id, lastMatch) : null,
+      };
+
+      if (distance !== undefined) {
+        summary.nearestDistanceKm = distance;
+      }
+
+      summaries.push(summary);
+    }
+
+    return summaries;
+  }
+
+  private computeOverallStandings(
+    leagueRow: LeagueRowRecord,
+    leagueMatches: Match[]
+  ): StandingsRow[] {
+    const leagueTeams = this.collectLeagueTeams(leagueMatches);
+    const officialEntries = extractOfficialTabelleEntries(leagueRow.rawData);
+
+    if (officialEntries.length > 0) {
+      return this.mapOfficialStandings(
+        officialEntries,
+        leagueTeams,
+        this.computeTeamFormMap(leagueMatches, 'overall')
+      );
+    }
+
+    return this.computeStandingsFromMatches(
+      leagueMatches,
+      leagueTeams,
+      'overall'
+    );
   }
 
   /**

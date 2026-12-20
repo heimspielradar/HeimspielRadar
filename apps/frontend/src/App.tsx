@@ -16,6 +16,7 @@ import {
   TeamDetailView,
 } from '@/components/leagues';
 import { SettingsView } from '@/components/settings';
+import { TeamsHubView } from '@/components/teams';
 import { AppHeader, NavigationDrawer } from '@/components/navigation';
 import { MapContainer } from '@/components/map';
 import { groupMatchesByVenue, isSameVenue } from '@/components/map/map-utils';
@@ -490,10 +491,22 @@ function AppContent() {
         navigate={(path) => navigate(path)}
       />
     );
+  } else if (route.name === 'teams-hub') {
+    content = (
+      <TeamsHubView
+        location={filters.location}
+        radiusKm={filters.radiusKm}
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
   } else if (route.name === 'team-detail') {
     content = (
       <TeamDetailView
-        leagueId={route.leagueId}
+        key={route.teamId}
+        leagueId={route.leagueId ?? null}
         teamId={route.teamId}
         lastSyncedAt={lastSyncedAt}
         onNavigateHome={() => navigate('/')}

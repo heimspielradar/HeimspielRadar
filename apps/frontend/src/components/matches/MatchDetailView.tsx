@@ -339,7 +339,7 @@ export function MatchDetailView({
                       data-testid="match-detail-home-team-link"
                       onClick={() =>
                         navigateInternal(
-                          `/leagues/${match.leagueId}/teams/${match.homeTeam.id}`,
+                          `/teams/${match.homeTeam.id}?leagueId=${match.leagueId}`,
                         )
                       }
                       title={`${match.homeTeam.name} – Teamprofil öffnen`}
@@ -379,7 +379,7 @@ export function MatchDetailView({
                       data-testid="match-detail-guest-team-link"
                       onClick={() =>
                         navigateInternal(
-                          `/leagues/${match.leagueId}/teams/${match.guestTeam.id}`,
+                          `/teams/${match.guestTeam.id}?leagueId=${match.leagueId}`,
                         )
                       }
                       title={`${match.guestTeam.name} – Teamprofil öffnen`}

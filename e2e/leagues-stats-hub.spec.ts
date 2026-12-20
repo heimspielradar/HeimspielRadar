@@ -291,6 +291,43 @@ const MOCK_TEAM_DETAIL = {
     },
   ],
   matches: MOCK_DASHBOARD.matches,
+  competitions: [
+    {
+      leagueId: 1,
+      dbbId: 52539,
+      name: MOCK_LEAGUES[0].name,
+      seasonName: '2026/27',
+      verbandName: MOCK_LEAGUES[0].verbandName,
+      skName: MOCK_LEAGUES[0].skName,
+      akName: MOCK_LEAGUES[0].akName,
+      geschlecht: MOCK_LEAGUES[0].geschlecht,
+      isCup: false,
+      matchCount: 2,
+    },
+  ],
+  rankHistory: [{ matchDay: 2, rank: 2 }],
+  quarterStats: {
+    sampleSize: 0,
+    quarters: [
+      { label: 'Q1', ptsFor: 0, ptsAgainst: 0, diff: 0 },
+      { label: 'Q2', ptsFor: 0, ptsAgainst: 0, diff: 0 },
+      { label: 'Q3', ptsFor: 0, ptsAgainst: 0, diff: 0 },
+      { label: 'Q4', ptsFor: 0, ptsAgainst: 0, diff: 0 },
+    ],
+    firstHalfDiff: 0,
+    secondHalfDiff: 0,
+  },
+  records: {
+    currentStreak: { type: 'W', count: 1 },
+    longestWinStreak: 1,
+    longestLossStreak: 0,
+    biggestWin: null,
+    closestLoss: null,
+    crunchTimeWins: 1,
+    crunchTimeLosses: 0,
+    avgMargin: 1,
+  },
+  allCompetitionMatches: MOCK_DASHBOARD.matches,
 };
 
 const MOCK_BOXSCORE_STATUS = {
@@ -623,6 +660,14 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
       });
     });
 
+    await page.route('**/api/teams/102**', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_TEAM_DETAIL),
+      });
+    });
+
     await page.route('**/api/leagues/1/teams/102/roster', async (route) => {
       await route.fulfill({
         status: 200,
@@ -749,6 +794,7 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
 
     await expect(page).toHaveURL(/\/leagues\/1\/teams\/102$/);
     await expect(page.getByRole('heading', { name: 'MTV Stuttgart 2' })).toBeVisible();
+    await page.getByTestId('team-tab-roster').click();
     await expect(page.getByText('Anonyme Spieler (Team-Anteil)').first()).toBeVisible();
   });
 

@@ -25,6 +25,40 @@ import { useMatchDialog } from './MatchDialogContext';
 import { MatchQuickActions } from './MatchQuickActions';
 import { TopMatchBadge } from './TopMatchBadge';
 
+function openTeamProfile(teamId: number): void {
+  if (typeof window !== 'undefined' && teamId > 0) {
+    window.history.pushState({}, '', `/teams/${teamId}`);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }
+}
+
+interface TeamNameLinkProps {
+  teamId: number;
+  name: string;
+  side: 'home' | 'guest';
+  className?: string;
+}
+
+function TeamNameLink({ teamId, name, side, className = '' }: TeamNameLinkProps) {
+  return (
+    <button
+      type="button"
+      data-testid={`match-tile-${side}-team-link`}
+      title={`${name} – Teamprofil öffnen`}
+      onClick={(e) => {
+        e.stopPropagation();
+        openTeamProfile(teamId);
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+      }}
+      className={`cursor-pointer transition-colors hover:text-primary focus-visible:outline-none focus-visible:underline ${className}`}
+    >
+      {name}
+    </button>
+  );
+}
+
 export interface MatchTileProps {
   match: Match;
   variant?: 'card' | 'row';
@@ -174,11 +208,21 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
 
           {/* Teams Matchup */}
           <div className="mt-2 flex items-center justify-between gap-2 text-sm font-bold text-foreground">
-            <span className="truncate">{match.homeTeam.name}</span>
+            <TeamNameLink
+              teamId={match.homeTeam.id}
+              name={match.homeTeam.name}
+              side="home"
+              className="truncate text-left"
+            />
             <span className="shrink-0 font-mono text-xs text-muted-foreground font-normal">
               vs.
             </span>
-            <span className="truncate text-right">{match.guestTeam.name}</span>
+            <TeamNameLink
+              teamId={match.guestTeam.id}
+              name={match.guestTeam.name}
+              side="guest"
+              className="truncate text-right"
+            />
           </div>
 
           {match.result && (
@@ -317,15 +361,21 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
           </div>
 
           <div className="mt-2 flex items-center justify-between gap-3">
-            <span className="font-bold text-base text-foreground leading-snug">
-              {match.homeTeam.name}
-            </span>
+            <TeamNameLink
+              teamId={match.homeTeam.id}
+              name={match.homeTeam.name}
+              side="home"
+              className="text-left text-base font-bold leading-snug text-foreground"
+            />
             <span className="font-mono text-xs font-semibold text-muted-foreground shrink-0">
               vs.
             </span>
-            <span className="font-bold text-base text-foreground text-right leading-snug">
-              {match.guestTeam.name}
-            </span>
+            <TeamNameLink
+              teamId={match.guestTeam.id}
+              name={match.guestTeam.name}
+              side="guest"
+              className="text-right text-base font-bold leading-snug text-foreground"
+            />
           </div>
         </CardHeader>
 

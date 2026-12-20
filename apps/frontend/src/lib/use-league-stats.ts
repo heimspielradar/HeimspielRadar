@@ -26,11 +26,21 @@ import {
   type PlayerSeasonStatsRow,
   type PlayerSortMetric,
   type RankHistoryEntry,
+  type RankHistoryPoint,
   type StandingsRow,
+  type TeamCompetitionInfo,
   type TeamDetailResponse,
   type TeamGameMargin,
+  type TeamMatchSnippet,
+  type TeamQuarterAverage,
+  type TeamQuarterStats,
+  type TeamRecordHighlight,
+  type TeamRecordsAndStreaks,
   type TeamRosterResponse,
   type TeamShootingStats,
+  type TeamsQuery,
+  type TeamSummary,
+  type TeamSummaryStanding,
 } from '@sundayleague/shared-types';
 import { getSampleLeagues, getSampleMatches } from './sample-matches';
 
@@ -423,11 +433,409 @@ function buildSampleDashboard(leagueId: number): LeagueDashboardResponse {
   };
 }
 
+function computeSampleRecords(margins: TeamGameMargin[]): TeamRecordsAndStreaks {
+  if (margins.length === 0) {
+    return {
+      currentStreak: null,
+      longestWinStreak: 0,
+      longestLossStreak: 0,
+      biggestWin: null,
+      closestLoss: null,
+      crunchTimeWins: 0,
+      crunchTimeLosses: 0,
+      avgMargin: 0,
+    };
+  }
+
+  let longestWinStreak = 0;
+  let longestLossStreak = 0;
+  let activeWin = 0;
+  let activeLoss = 0;
+  let crunchTimeWins = 0;
+  let crunchTimeLosses = 0;
+  let marginSum = 0;
+  let biggestWin: TeamRecordHighlight | null = null;
+  let closestLoss: TeamRecordHighlight | null = null;
+
+  for (const g of margins) {
+    marginSum += g.margin;
+
+    if (g.result === 'W') {
+      activeWin += 1;
+      activeLoss = 0;
+
+      if (activeWin > longestWinStreak) {
+        longestWinStreak = activeWin;
+      }
+
+      if (Math.abs(g.margin) <= 5) {
+        crunchTimeWins += 1;
+      }
+
+      if (!biggestWin || g.margin > biggestWin.margin) {
+        biggestWin = {
+          matchId: g.matchId,
+          matchDay: g.matchDay,
+          kickoffDate: g.kickoffDate,
+          opponentTeamId: g.opponentTeamId,
+          opponentName: g.opponentName,
+          opponentShortName: g.opponentShortName,
+          isHome: g.isHome,
+          ptsFor: g.ptsFor,
+          ptsAgainst: g.ptsAgainst,
+          margin: g.margin,
+        };
+      }
+    } else {
+      activeLoss += 1;
+      activeWin = 0;
+
+      if (activeLoss > longestLossStreak) {
+        longestLossStreak = activeLoss;
+      }
+
+      if (Math.abs(g.margin) <= 5) {
+        crunchTimeLosses += 1;
+      }
+
+      if (!closestLoss || g.margin > closestLoss.margin) {
+        closestLoss = {
+          matchId: g.matchId,
+          matchDay: g.matchDay,
+          kickoffDate: g.kickoffDate,
+          opponentTeamId: g.opponentTeamId,
+          opponentName: g.opponentName,
+          opponentShortName: g.opponentShortName,
+          isHome: g.isHome,
+          ptsFor: g.ptsFor,
+          ptsAgainst: g.ptsAgainst,
+          margin: g.margin,
+        };
+      }
+    }
+  }
+
+  const last = margins[margins.length - 1];
+
+  const currentStreak = {
+    type: last.result,
+    count: last.result === 'W' ? activeWin : activeLoss,
+  };
+
+  return {
+    currentStreak,
+    longestWinStreak,
+    longestLossStreak,
+    biggestWin,
+    closestLoss,
+    crunchTimeWins,
+    crunchTimeLosses,
+    avgMargin: Number((marginSum / margins.length).toFixed(1)),
+  };
+}
+
+function buildSampleQuarterStats(
+  ppg: number,
+  oppg: number,
+  sampleSize: number,
+): TeamQuarterStats {
+  const qForRatios = [0.24, 0.25, 0.26, 0.25];
+  const qAgainstRatios = [0.26, 0.24, 0.24, 0.26];
+  const labels: Array<'Q1' | 'Q2' | 'Q3' | 'Q4'> = ['Q1', 'Q2', 'Q3', 'Q4'];
+
+  const quarters: TeamQuarterAverage[] = labels.map((label, idx) => {
+    const ptsFor = Number((ppg * qForRatios[idx]).toFixed(1));
+    const ptsAgainst = Number((oppg * qAgainstRatios[idx]).toFixed(1));
+
+    return {
+      label,
+      ptsFor,
+      ptsAgainst,
+      diff: Number((ptsFor - ptsAgainst).toFixed(1)),
+    };
+  });
+
+  const firstHalfDiff = Number((quarters[0].diff + quarters[1].diff).toFixed(1));
+  const secondHalfDiff = Number((quarters[2].diff + quarters[3].diff).toFixed(1));
+
+  return {
+    sampleSize,
+    quarters,
+    firstHalfDiff,
+    secondHalfDiff,
+  };
+}
+
+function buildSampleTeamsDirectory(options?: TeamsQuery): TeamSummary[] {
+  const sampleLeagues = getSampleLeagues();
+  const sampleMatches = getSampleMatches();
+  const queryText = options?.q?.trim().toLowerCase() ?? '';
+
+  const hasGeo =
+    options?.lat != null &&
+    options?.lng != null &&
+    Number.isFinite(options.lat) &&
+    Number.isFinite(options.lng);
+
+  const dashboardCache = new Map<number, LeagueDashboardResponse>();
+
+  const getDashboard = (leagueId: number): LeagueDashboardResponse => {
+    const cached = dashboardCache.get(leagueId);
+
+    if (cached) {
+      return cached;
+    }
+
+    const built = buildSampleDashboard(leagueId);
+    dashboardCache.set(leagueId, built);
+
+    return built;
+  };
+
+  interface SampleTeamAccumulator {
+    teamId: number;
+    dbbId: number;
+    name: string;
+    shortName: string | null;
+    clubId: number | null;
+    primaryLeagueId: number;
+    matches: Match[];
+  }
+
+  const teamMap = new Map<number, SampleTeamAccumulator>();
+
+  for (const match of sampleMatches) {
+    const pairs = [match.homeTeam, match.guestTeam];
+
+    for (const team of pairs) {
+      const existing = teamMap.get(team.id);
+
+      if (existing) {
+        existing.matches.push(match);
+      } else {
+        teamMap.set(team.id, {
+          teamId: team.id,
+          dbbId: team.dbbId,
+          name: team.name,
+          shortName: team.shortName ?? null,
+          clubId: team.clubId ?? null,
+          primaryLeagueId: match.leagueId,
+          matches: [match],
+        });
+      }
+    }
+  }
+
+  const results: TeamSummary[] = [];
+
+  for (const acc of teamMap.values()) {
+    const primaryLeague =
+      sampleLeagues.find((l) => l.id === acc.primaryLeagueId) ??
+      sampleLeagues[0];
+
+    if (options?.verband && primaryLeague.verbandName !== options.verband) {
+      continue;
+    }
+
+    if (options?.gender && primaryLeague.geschlecht !== options.gender) {
+      continue;
+    }
+
+    if (options?.ageClass && primaryLeague.akName !== options.ageClass) {
+      continue;
+    }
+
+    if (options?.skillLevel && primaryLeague.skName !== options.skillLevel) {
+      continue;
+    }
+
+    let nearestDistanceKm: number | null = null;
+
+    if (hasGeo && options?.lat != null && options?.lng != null) {
+      for (const m of acc.matches) {
+        if (m.venue?.latitude != null && m.venue?.longitude != null) {
+          const dist = calculateDistanceKm(
+            options.lat,
+            options.lng,
+            m.venue.latitude,
+            m.venue.longitude,
+          );
+
+          if (nearestDistanceKm === null || dist < nearestDistanceKm) {
+            nearestDistanceKm = Number(dist.toFixed(1));
+          }
+        }
+      }
+    }
+
+    if (
+      hasGeo &&
+      options?.radiusKm != null &&
+      nearestDistanceKm !== null &&
+      nearestDistanceKm > options.radiusKm
+    ) {
+      continue;
+    }
+
+    if (queryText.length > 0) {
+      const haystack = [
+        acc.name,
+        acc.shortName,
+        primaryLeague.name,
+        primaryLeague.verbandName,
+        primaryLeague.skName,
+        primaryLeague.akName,
+        ...acc.matches.map((m) => m.venue?.city),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+
+      if (!haystack.includes(queryText)) {
+        continue;
+      }
+    }
+
+    const dashboard = getDashboard(primaryLeague.id);
+
+    const standingRow =
+      dashboard.standings.overall.find((r) => r.teamId === acc.teamId) ?? null;
+
+    const standing: TeamSummaryStanding | null = standingRow
+      ? {
+          rank: standingRow.rank,
+          games: standingRow.games,
+          wins: standingRow.wins,
+          losses: standingRow.losses,
+          ppg: standingRow.ppg,
+          oppg: standingRow.oppg,
+          diff: standingRow.diff,
+          form: standingRow.form,
+        }
+      : null;
+
+    const competitions: TeamCompetitionInfo[] = [
+      {
+        leagueId: primaryLeague.id,
+        dbbId: primaryLeague.dbbId,
+        name: primaryLeague.name,
+        seasonName: primaryLeague.seasonName ?? null,
+        verbandName: primaryLeague.verbandName ?? null,
+        skName: primaryLeague.skName ?? null,
+        akName: primaryLeague.akName ?? null,
+        geschlecht: primaryLeague.geschlecht ?? null,
+        isCup: false,
+        matchCount: acc.matches.length,
+      },
+    ];
+
+    if (acc.teamId === 11) {
+      competitions.push({
+        leagueId: 99,
+        dbbId: 4099,
+        name: 'BBW Bezirkspokal 26/27',
+        seasonName: primaryLeague.seasonName ?? '2026/27',
+        verbandName: primaryLeague.verbandName ?? null,
+        skName: 'Pokal',
+        akName: primaryLeague.akName ?? null,
+        geschlecht: primaryLeague.geschlecht ?? null,
+        isCup: true,
+        matchCount: 2,
+      });
+    }
+
+    const toSnippet = (m: Match): TeamMatchSnippet => {
+      const isHome = m.homeTeam.id === acc.teamId;
+      const opponent = isHome ? m.guestTeam : m.homeTeam;
+      const parsed = parseScore(m.result);
+      let teamOutcome: FormResult | null = null;
+
+      if (parsed) {
+        const myPts = isHome ? parsed[0] : parsed[1];
+        const oppPts = isHome ? parsed[1] : parsed[0];
+        teamOutcome = myPts >= oppPts ? 'W' : 'L';
+      }
+
+      return {
+        matchId: m.id,
+        leagueId: m.leagueId,
+        leagueName: m.league?.name ?? primaryLeague.name,
+        matchDay: m.matchDay,
+        kickoffDate: m.kickoffDate,
+        kickoffTime: m.kickoffTime,
+        isHome,
+        opponentTeamId: opponent.id,
+        opponentName: opponent.name,
+        opponentShortName: opponent.shortName ?? opponent.name.slice(0, 6),
+        result: m.result ?? null,
+        teamOutcome,
+        venueName: m.venue?.name ?? null,
+        venueCity: m.venue?.city ?? null,
+      };
+    };
+
+    const played = acc.matches.filter((m) =>
+      Boolean(m.result && m.result.trim().length > 0),
+    );
+
+    const upcoming = acc.matches.filter(
+      (m) => !(m.result && m.result.trim().length > 0),
+    );
+
+    results.push({
+      teamId: acc.teamId,
+      dbbId: acc.dbbId,
+      name: acc.name,
+      shortName: acc.shortName,
+      clubId: acc.clubId,
+      primaryLeague,
+      competitions,
+      standing,
+      nextMatch: upcoming[0] ? toSnippet(upcoming[0]) : null,
+      lastMatch: played[played.length - 1]
+        ? toSnippet(played[played.length - 1])
+        : null,
+      nearestDistanceKm,
+    });
+  }
+
+  results.sort((a, b) => {
+    if (hasGeo) {
+      const da = a.nearestDistanceKm ?? Number.POSITIVE_INFINITY;
+      const db = b.nearestDistanceKm ?? Number.POSITIVE_INFINITY;
+
+      if (da !== db) {
+        return da - db;
+      }
+    }
+
+    return a.name.localeCompare(b.name, 'de');
+  });
+
+  if (options?.limit != null && options.limit > 0) {
+    return results.slice(0, options.limit);
+  }
+
+  return results;
+}
+
 function buildSampleTeamDetail(
-  leagueId: number,
   teamId: number,
+  leagueId?: number | null,
 ): TeamDetailResponse {
-  const dashboard = buildSampleDashboard(leagueId);
+  const sampleMatches = getSampleMatches();
+  const sampleLeagues = getSampleLeagues();
+
+  const teamMatchInSample = sampleMatches.find(
+    (m) => m.homeTeam.id === teamId || m.guestTeam.id === teamId,
+  );
+
+  const effectiveLeagueId =
+    leagueId != null && leagueId > 0
+      ? leagueId
+      : (teamMatchInSample?.leagueId ?? sampleLeagues[0]?.id ?? 1);
+
+  const dashboard = buildSampleDashboard(effectiveLeagueId);
 
   const standing =
     dashboard.standings.overall.find((r) => r.teamId === teamId) ??
@@ -463,8 +871,10 @@ function buildSampleTeamDetail(
     }
 
     const isHome = i % 2 === 0;
-    const ptsFor = Math.round((standing?.ppg ?? 74) + (isHome ? 5 : -3) + (i % 3) * 2);
-    const ptsAgainst = Math.round((standing?.oppg ?? 70) + (isHome ? -4 : 4));
+    const swing = i === 2 ? -2 : i === 4 ? -7 : (i % 3) * 4 + 2;
+    const baseFor = Math.round((standing?.ppg ?? 74) + (isHome ? 3 : -2));
+    const ptsFor = Math.max(45, baseFor + (swing > 0 ? Math.ceil(swing / 2) : 0));
+    const ptsAgainst = Math.max(42, ptsFor - swing);
     const margin = ptsFor - ptsAgainst;
 
     margins.push({
@@ -481,6 +891,72 @@ function buildSampleTeamDetail(
       result: margin >= 0 ? 'W' : 'L',
     });
   }
+
+  const teamRankEntry = dashboard.rankHistory.find(
+    (entry) => entry.teamId === targetTeamId,
+  );
+
+  const rankHistory: RankHistoryPoint[] = teamRankEntry?.ranks ?? [
+    { matchDay: 1, rank: 3 },
+    { matchDay: 2, rank: 2 },
+    { matchDay: 3, rank: standing?.rank ?? 2 },
+  ];
+
+  const primaryCompetition: TeamCompetitionInfo = {
+    leagueId: dashboard.league.id,
+    dbbId: dashboard.league.dbbId,
+    name: dashboard.league.name,
+    seasonName: dashboard.league.seasonName ?? null,
+    verbandName: dashboard.league.verbandName ?? null,
+    skName: dashboard.league.skName ?? null,
+    akName: dashboard.league.akName ?? null,
+    geschlecht: dashboard.league.geschlecht ?? null,
+    isCup: dashboard.league.name.toLowerCase().includes('pokal'),
+    matchCount: Math.max(teamMatches.length, margins.length),
+  };
+
+  const competitions: TeamCompetitionInfo[] = [primaryCompetition];
+  const allCompetitionMatches: Match[] = [...teamMatches];
+
+  if (targetTeamId === 11 && dashboard.league.id !== 99) {
+    competitions.push({
+      leagueId: 99,
+      dbbId: 4099,
+      name: 'BBW Bezirkspokal 26/27',
+      seasonName: dashboard.league.seasonName ?? '2026/27',
+      verbandName: dashboard.league.verbandName ?? null,
+      skName: 'Pokal',
+      akName: dashboard.league.akName ?? null,
+      geschlecht: dashboard.league.geschlecht ?? null,
+      isCup: true,
+      matchCount: 1,
+    });
+
+    if (teamMatches[0]) {
+      allCompetitionMatches.push({
+        ...teamMatches[0],
+        id: 9901,
+        leagueId: 99,
+        league: {
+          ...dashboard.league,
+          id: 99,
+          dbbId: 4099,
+          name: 'BBW Bezirkspokal 26/27',
+          skName: 'Pokal',
+        },
+        matchDay: 1,
+        result: '81:69',
+      });
+    }
+  }
+
+  const quarterStats = buildSampleQuarterStats(
+    standing?.ppg ?? 74,
+    standing?.oppg ?? 69,
+    Math.max(1, margins.length),
+  );
+
+  const records = computeSampleRecords(margins);
 
   return {
     league: dashboard.league,
@@ -499,6 +975,11 @@ function buildSampleTeamDetail(
     hasFullScouting: dashboard.hasFullScouting,
     margins,
     matches: teamMatches,
+    competitions,
+    rankHistory,
+    quarterStats,
+    records,
+    allCompetitionMatches,
   };
 }
 
@@ -670,6 +1151,251 @@ export function useLeagueDashboard(leagueId: number): UseLeagueDashboardResult {
   };
 }
 
+export interface UseTeamsDirectoryResult {
+  teams: TeamSummary[];
+  isLoading: boolean;
+  error: string | null;
+  isFallback: boolean;
+}
+
+export function useTeamsDirectory(
+  options?: TeamsQuery,
+): UseTeamsDirectoryResult {
+  const [teams, setTeams] = React.useState<TeamSummary[]>([]);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isFallback, setIsFallback] = React.useState<boolean>(false);
+
+  const q = options?.q;
+  const lat = options?.lat;
+  const lng = options?.lng;
+  const radiusKm = options?.radiusKm;
+  const verband = options?.verband;
+  const gender = options?.gender;
+  const ageClass = options?.ageClass;
+  const skillLevel = options?.skillLevel;
+  const limit = options?.limit;
+
+  React.useEffect(() => {
+    const abortController = new AbortController();
+    setIsLoading(true);
+    setError(null);
+
+    const fetchDirectory = async () => {
+      try {
+        const params = new URLSearchParams();
+
+        if (q && q.trim().length > 0) {
+          params.set('q', q.trim());
+        }
+
+        if (lat != null && Number.isFinite(lat)) {
+          params.set('lat', String(lat));
+        }
+
+        if (lng != null && Number.isFinite(lng)) {
+          params.set('lng', String(lng));
+        }
+
+        if (radiusKm != null && Number.isFinite(radiusKm)) {
+          params.set('radiusKm', String(radiusKm));
+        }
+
+        if (verband && verband.trim().length > 0) {
+          params.set('verband', verband.trim());
+        }
+
+        if (gender && gender.trim().length > 0) {
+          params.set('gender', gender.trim());
+        }
+
+        if (ageClass && ageClass.trim().length > 0) {
+          params.set('ageClass', ageClass.trim());
+        }
+
+        if (skillLevel && skillLevel.trim().length > 0) {
+          params.set('skillLevel', skillLevel.trim());
+        }
+
+        if (limit != null && Number.isFinite(limit) && limit > 0) {
+          params.set('limit', String(limit));
+        }
+
+        const qs = params.toString();
+        const url = qs ? `/api/teams?${qs}` : '/api/teams';
+        const res = await fetch(url, { signal: abortController.signal });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // SAFETY: /api/teams returns TeamSummary[] per NestJS TeamsController contract
+        const data = (await res.json()) as TeamSummary[];
+
+        if (!abortController.signal.aborted) {
+          const hasFilter = Boolean(
+            q || radiusKm || verband || gender || ageClass || skillLevel,
+          );
+
+          if (Array.isArray(data) && data.length > 0) {
+            setTeams(data);
+            setIsFallback(false);
+          } else if (hasFilter) {
+            setTeams([]);
+            setIsFallback(false);
+          } else {
+            setTeams(
+              buildSampleTeamsDirectory({
+                q,
+                lat,
+                lng,
+                radiusKm,
+                verband,
+                gender,
+                ageClass,
+                skillLevel,
+                limit,
+              }),
+            );
+            setIsFallback(true);
+          }
+
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        setTeams(
+          buildSampleTeamsDirectory({
+            q,
+            lat,
+            lng,
+            radiusKm,
+            verband,
+            gender,
+            ageClass,
+            skillLevel,
+            limit,
+          }),
+        );
+        setIsFallback(true);
+        setIsLoading(false);
+
+        if (err instanceof Error) {
+          setError(err.message);
+        }
+      }
+    };
+
+    void fetchDirectory();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [q, lat, lng, radiusKm, verband, gender, ageClass, skillLevel, limit]);
+
+  return {
+    teams,
+    isLoading,
+    error,
+    isFallback,
+  };
+}
+
+export interface UseTeamSummariesResult {
+  teams: TeamSummary[];
+  isLoading: boolean;
+  error: string | null;
+  isFallback: boolean;
+}
+
+export function useTeamSummaries(ids: number[]): UseTeamSummariesResult {
+  const [teams, setTeams] = React.useState<TeamSummary[]>([]);
+  const [isLoading, setIsLoading] = React.useState<boolean>(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isFallback, setIsFallback] = React.useState<boolean>(false);
+
+  const idsKey = React.useMemo(() => {
+    const unique = Array.from(
+      new Set(ids.filter((id) => Number.isFinite(id) && id > 0)),
+    );
+
+    return unique.join(',');
+  }, [ids]);
+
+  React.useEffect(() => {
+    if (!idsKey) {
+      setTeams([]);
+      setIsLoading(false);
+      setError(null);
+      setIsFallback(false);
+
+      return;
+    }
+
+    const abortController = new AbortController();
+    setIsLoading(true);
+    setError(null);
+
+    const parsedIds = idsKey.split(',').map((s) => Number.parseInt(s, 10));
+
+    const fetchSummaries = async () => {
+      try {
+        const res = await fetch(
+          `/api/teams/summary?ids=${encodeURIComponent(idsKey)}`,
+          { signal: abortController.signal },
+        );
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // SAFETY: /api/teams/summary returns TeamSummary[] per NestJS TeamsController contract
+        const data = (await res.json()) as TeamSummary[];
+
+        if (!abortController.signal.aborted) {
+          setTeams(Array.isArray(data) ? data : []);
+          setIsFallback(false);
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        const idSet = new Set(parsedIds);
+
+        const fallback = buildSampleTeamsDirectory().filter((t) =>
+          idSet.has(t.teamId),
+        );
+
+        setTeams(fallback);
+        setIsFallback(true);
+        setIsLoading(false);
+
+        if (err instanceof Error) {
+          setError(err.message);
+        }
+      }
+    };
+
+    void fetchSummaries();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [idsKey]);
+
+  return {
+    teams,
+    isLoading,
+    error,
+    isFallback,
+  };
+}
+
 export interface UseTeamDetailResult {
   detail: TeamDetailResponse | null;
   isLoading: boolean;
@@ -678,8 +1404,8 @@ export interface UseTeamDetailResult {
 }
 
 export function useTeamDetail(
-  leagueId: number,
   teamId: number,
+  leagueId?: number | null,
 ): UseTeamDetailResult {
   const [detail, setDetail] = React.useState<TeamDetailResponse | null>(null);
   const [isLoading, setIsLoading] = React.useState<boolean>(true);
@@ -693,18 +1419,20 @@ export function useTeamDetail(
 
     const fetchDetail = async () => {
       try {
-        const res = await fetch(
-          `/api/leagues/${leagueId}/teams/${teamId}`,
-          {
-            signal: abortController.signal,
-          },
-        );
+        const qs =
+          leagueId != null && Number.isFinite(leagueId) && leagueId > 0
+            ? `?leagueId=${leagueId}`
+            : '';
+
+        const res = await fetch(`/api/teams/${teamId}${qs}`, {
+          signal: abortController.signal,
+        });
 
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
 
-        // SAFETY: /api/leagues/:leagueId/teams/:teamId returns TeamDetailResponse per NestJS contract
+        // SAFETY: /api/teams/:teamId returns TeamDetailResponse per NestJS TeamsController contract
         const data = (await res.json()) as TeamDetailResponse;
 
         if (!abortController.signal.aborted) {
@@ -717,7 +1445,7 @@ export function useTeamDetail(
           return;
         }
 
-        setDetail(buildSampleTeamDetail(leagueId, teamId));
+        setDetail(buildSampleTeamDetail(teamId, leagueId));
         setIsFallback(true);
         setIsLoading(false);
 
@@ -732,7 +1460,7 @@ export function useTeamDetail(
     return () => {
       abortController.abort();
     };
-  }, [leagueId, teamId]);
+  }, [teamId, leagueId]);
 
   return {
     detail,
@@ -1628,6 +2356,13 @@ export function useTeamRoster(
   }, []);
 
   React.useEffect(() => {
+    if (leagueId <= 0 || teamId <= 0) {
+      setRoster(null);
+      setIsLoading(false);
+
+      return;
+    }
+
     const abortController = new AbortController();
 
     if (!isSilentRefreshRef.current) {

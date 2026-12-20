@@ -122,6 +122,111 @@ export interface TeamGameMargin {
   result: FormResult;
 }
 
+export interface TeamsQuery {
+  q?: string;
+  lat?: number;
+  lng?: number;
+  radiusKm?: number;
+  verband?: string;
+  gender?: string;
+  ageClass?: string;
+  skillLevel?: string;
+  limit?: number;
+}
+
+export interface TeamCompetitionInfo {
+  leagueId: number;
+  dbbId: number;
+  name: string;
+  seasonName?: string | null;
+  verbandName?: string | null;
+  skName?: string | null;
+  akName?: string | null;
+  geschlecht?: string | null;
+  isCup: boolean;
+  matchCount: number;
+}
+
+export interface TeamMatchSnippet {
+  matchId: number;
+  leagueId: number;
+  leagueName: string;
+  matchDay: number;
+  kickoffDate: string | null;
+  kickoffTime: string | null;
+  isHome: boolean;
+  opponentTeamId: number;
+  opponentName: string;
+  opponentShortName: string;
+  result: string | null;
+  teamOutcome?: FormResult | null;
+  venueName?: string | null;
+  venueCity?: string | null;
+}
+
+export interface TeamSummaryStanding {
+  rank: number | null;
+  games: number;
+  wins: number;
+  losses: number;
+  ppg: number;
+  oppg: number;
+  diff: number;
+  form: FormResult[];
+}
+
+export interface TeamSummary {
+  teamId: number;
+  dbbId: number;
+  name: string;
+  shortName?: string | null;
+  clubId?: number | null;
+  primaryLeague: League;
+  competitions: TeamCompetitionInfo[];
+  standing: TeamSummaryStanding | null;
+  nextMatch: TeamMatchSnippet | null;
+  lastMatch: TeamMatchSnippet | null;
+  nearestDistanceKm?: number | null;
+}
+
+export interface TeamQuarterAverage {
+  label: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  ptsFor: number;
+  ptsAgainst: number;
+  diff: number;
+}
+
+export interface TeamQuarterStats {
+  sampleSize: number;
+  quarters: TeamQuarterAverage[];
+  firstHalfDiff: number;
+  secondHalfDiff: number;
+}
+
+export interface TeamRecordHighlight {
+  matchId: number;
+  matchDay: number;
+  kickoffDate: string | null;
+  opponentTeamId: number;
+  opponentName: string;
+  opponentShortName: string;
+  isHome: boolean;
+  ptsFor: number;
+  ptsAgainst: number;
+  margin: number;
+}
+
+export interface TeamRecordsAndStreaks {
+  currentStreak: { type: FormResult; count: number } | null;
+  longestWinStreak: number;
+  longestLossStreak: number;
+  biggestWin: TeamRecordHighlight | null;
+  closestLoss: TeamRecordHighlight | null;
+  crunchTimeWins: number;
+  crunchTimeLosses: number;
+  avgMargin: number;
+}
+
 export interface TeamDetailResponse {
   league: League;
   team: {
@@ -139,6 +244,11 @@ export interface TeamDetailResponse {
   hasFullScouting: boolean;
   margins: TeamGameMargin[];
   matches: Match[];
+  competitions: TeamCompetitionInfo[];
+  rankHistory: RankHistoryPoint[];
+  quarterStats: TeamQuarterStats;
+  records: TeamRecordsAndStreaks;
+  allCompetitionMatches: Match[];
 }
 
 export interface MatchQuarterScores {

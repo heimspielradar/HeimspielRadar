@@ -1,12 +1,14 @@
 import type { Match } from '@sundayleague/shared-types';
 import {
   formatMatchShareText,
+  getCanonicalTeamShareUrl,
   getLeagueHubShareUrl,
   getLeagueShareUrl,
   getMatchSharePayload,
   getMatchShareUrl,
   getPlayerShareUrl,
   getTeamShareUrl,
+  getTeamsHubShareUrl,
   shareMatch,
   shareMatchStory,
   shareView,
@@ -313,6 +315,18 @@ describe('share-utils', () => {
       expect(getPlayerShareUrl(224, 7001, { teamId: 306 })).toMatch(/\/leagues\/224\/teams\/306\?player=7001$/);
       expect(getLeagueHubShareUrl()).toMatch(/\/leagues$/);
       expect(getLeagueHubShareUrl('Pfrondorf')).toMatch(/\/leagues\?q=Pfrondorf$/);
+      expect(getTeamsHubShareUrl()).toMatch(/\/teams$/);
+      expect(getTeamsHubShareUrl('Stuttgart')).toMatch(/\/teams\?q=Stuttgart$/);
+      expect(getCanonicalTeamShareUrl(306)).toMatch(/\/teams\/306$/);
+      expect(getCanonicalTeamShareUrl(306, { tab: 'overview' })).toMatch(
+        /\/teams\/306$/,
+      );
+      expect(getCanonicalTeamShareUrl(306, { leagueId: 224 })).toMatch(
+        /\/teams\/306\?leagueId=224$/,
+      );
+      expect(
+        getCanonicalTeamShareUrl(306, { leagueId: 224, tab: 'roster' }),
+      ).toMatch(/\/teams\/306\?leagueId=224&tab=roster$/);
     });
 
     it('shares a generic view via navigator.share or clipboard fallback', async () => {

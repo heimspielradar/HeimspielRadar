@@ -12,7 +12,10 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import type { StandingsRow } from '@sundayleague/shared-types';
+import type {
+  StandingsRow,
+  TeamRecordsAndStreaks,
+} from '@sundayleague/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
@@ -21,19 +24,57 @@ import {
   formatDisplayDate,
   formatKickoffTime,
 } from '@/lib/date-utils';
-import { getTeamShareUrl } from '@/lib/share-utils';
+import { getCanonicalTeamShareUrl } from '@/lib/share-utils';
 import { useTeamDetail, useTeamRoster } from '@/lib/use-league-stats';
 import { BoxscoreSyncBanner } from './LeaguePlayersTab';
 import { PlayerDetailDrawer } from './PlayerDetailDrawer';
 import { RosterScoringShareChart, TeamCharts } from './TeamCharts';
 
+export type TeamDetailTab = 'overview' | 'roster' | 'schedule';
+
 export interface TeamDetailViewProps {
-  leagueId: number;
   teamId: number;
+  leagueId?: number | null;
   lastSyncedAt?: string | null;
   onNavigateHome: () => void;
   onOpenNav: () => void;
   navigate: (path: string) => void;
+}
+
+const TAB_ITEMS: { key: TeamDetailTab; label: string }[] = [
+  { key: 'overview', label: 'Übersicht' },
+  { key: 'roster', label: 'Kader' },
+  { key: 'schedule', label: 'Spielplan' },
+];
+
+function parseTabFromUrl(): TeamDetailTab {
+  if (typeof window === 'undefined') {
+    return 'overview';
+  }
+
+  const raw = new URLSearchParams(window.location.search).get('tab');
+
+  if (raw === 'roster' || raw === 'schedule') {
+    return raw;
+  }
+
+  return 'overview';
+}
+
+function parsePlayerFromUrl(): number | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+
+  const raw = new URLSearchParams(window.location.search).get('player');
+
+  if (!raw) {
+    return null;
+  }
+
+  const parsed = Number.parseInt(raw, 10);
+
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
 interface SplitCardProps {
@@ -109,15 +150,134 @@ function HomeAwaySplitCard({ title, icon, row, accentClass }: SplitCardProps) {
   );
 }
 
+function RecordStat({
+  label,
+  value,
+  testId,
+}: {
+  label: string;
+  value: React.ReactNode;
+  testId?: string;
+}) {
+  return (
+    <div
+      className="rounded-xl border border-border/60 bg-background/70 px-3 py-2"
+      data-testid={testId}
+    >
+      <div className="font-mono text-sm font-extrabold text-foreground">
+        {value}
+      </div>
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+        {label}
+      </div>
+    </div>
+  );
+}
+
+function RecordsSection({ records }: { records: TeamRecordsAndStreaks }) {
+  const streak = records.currentStreak;
+
+  return (
+    <section
+      className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+      data-testid="team-records-section"
+    >
+      <div className="mb-3">
+        <h2 className="text-sm font-bold text-foreground">
+          Rekorde, Serien & Crunch-Time
+        </h2>
+        <p className="text-[11px] text-muted-foreground">
+          Crunch-Time = Spiele mit höchstens 5 Punkten Differenz
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <RecordStat
+          label="Aktuelle Serie"
+          value={streak ? `${streak.count}${streak.type === 'W' ? 'S' : 'N'}` : '–'}
+        />
+        <RecordStat label="Längste Siegserie" value={records.longestWinStreak} />
+        <RecordStat
+          label="Längste Niederlagenserie"
+          value={records.longestLossStreak}
+        />
+        <RecordStat
+          label="Crunch-Time"
+          value={`${records.crunchTimeWins}-${records.crunchTimeLosses}`}
+          testId="team-crunch-time"
+        />
+        <RecordStat
+          label="Ø Marge"
+          value={
+            records.avgMargin > 0
+              ? `+${records.avgMargin.toFixed(1)}`
+              : records.avgMargin.toFixed(1)
+          }
+        />
+      </div>
+
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {records.biggestWin && (
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+              Höchster Sieg
+            </div>
+            <div className="font-semibold text-foreground">
+              {records.biggestWin.isHome ? 'vs.' : '@'}{' '}
+              {records.biggestWin.opponentName}
+            </div>
+            <div className="font-mono text-muted-foreground">
+              {records.biggestWin.ptsFor}:{records.biggestWin.ptsAgainst} (+
+              {records.biggestWin.margin})
+            </div>
+          </div>
+        )}
+
+        {records.closestLoss && (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              Knappste Niederlage
+            </div>
+            <div className="font-semibold text-foreground">
+              {records.closestLoss.isHome ? 'vs.' : '@'}{' '}
+              {records.closestLoss.opponentName}
+            </div>
+            <div className="font-mono text-muted-foreground">
+              {records.closestLoss.ptsFor}:{records.closestLoss.ptsAgainst} (
+              {records.closestLoss.margin})
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export function TeamDetailView({
-  leagueId,
   teamId,
+  leagueId: leagueIdProp = null,
   lastSyncedAt,
   onNavigateHome,
   onOpenNav,
   navigate,
 }: TeamDetailViewProps) {
-  const { detail, isLoading, isFallback } = useTeamDetail(leagueId, teamId);
+  const [activeLeagueId, setActiveLeagueId] = React.useState<number | null>(
+    leagueIdProp,
+  );
+
+  const [activeTab, setActiveTab] =
+    React.useState<TeamDetailTab>(parseTabFromUrl);
+
+  const [scheduleScope, setScheduleScope] = React.useState<'current' | 'all'>(
+    'current',
+  );
+
+  const { detail, isLoading, isFallback } = useTeamDetail(
+    teamId,
+    activeLeagueId,
+  );
+
+  const leagueId = detail?.league.id ?? activeLeagueId ?? 0;
 
   const { roster, isLoading: isRosterLoading } = useTeamRoster(
     leagueId,
@@ -125,24 +285,10 @@ export function TeamDetailView({
   );
 
   const [selectedPlayerId, setSelectedPlayerId] = React.useState<number | null>(
-    () => {
-      if (typeof window === 'undefined') {
-        return null;
-      }
-
-      const raw = new URLSearchParams(window.location.search).get('player');
-
-      if (!raw) {
-        return null;
-      }
-
-      const parsed = Number.parseInt(raw, 10);
-
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-    },
+    parsePlayerFromUrl,
   );
 
-  // Sync open player drawer to ?player= so direct player links work from team view
+  // Sync tab, player drawer and competition to the URL so views are shareable
   React.useEffect(() => {
     if (typeof window === 'undefined') {
       return;
@@ -150,10 +296,25 @@ export function TeamDetailView({
 
     const url = new URL(window.location.href);
 
+    if (activeTab !== 'overview') {
+      url.searchParams.set('tab', activeTab);
+    } else {
+      url.searchParams.delete('tab');
+    }
+
     if (selectedPlayerId != null) {
       url.searchParams.set('player', String(selectedPlayerId));
     } else {
       url.searchParams.delete('player');
+    }
+
+    const pathLeagueMatch = url.pathname.match(/^\/leagues\/(\d+)\/teams\/\d+/);
+    const pathLeagueId = pathLeagueMatch ? Number(pathLeagueMatch[1]) : null;
+
+    if (activeLeagueId != null && activeLeagueId !== pathLeagueId) {
+      url.searchParams.set('leagueId', String(activeLeagueId));
+    } else if (activeLeagueId === pathLeagueId) {
+      url.searchParams.delete('leagueId');
     }
 
     const next = `${url.pathname}${url.search}${url.hash}`;
@@ -162,15 +323,22 @@ export function TeamDetailView({
     if (next !== current) {
       window.history.replaceState(window.history.state, '', next);
     }
-  }, [selectedPlayerId]);
+  }, [activeTab, selectedPlayerId, activeLeagueId]);
 
-  const sortedMatches = React.useMemo(() => {
+  const scheduleMatches = React.useMemo(() => {
     if (!detail) {
       return [];
     }
 
-    return [...detail.matches].sort(compareMatchesChronologically);
-  }, [detail]);
+    const source =
+      scheduleScope === 'all' && detail.allCompetitionMatches.length > 0
+        ? detail.allCompetitionMatches
+        : detail.matches;
+
+    return [...source].sort(compareMatchesChronologically);
+  }, [detail, scheduleScope]);
+
+  const sortedMatches = scheduleMatches;
 
   const playedMatches = React.useMemo(
     () =>
@@ -191,8 +359,8 @@ export function TeamDetailView({
         onNavigateHome={onNavigateHome}
         lastSyncedAt={lastSyncedAt}
         backLink={{
-          label: detail?.league.name ? 'Zur Liga' : 'Liga',
-          onClick: () => navigate(`/leagues/${leagueId}`),
+          label: 'Teams',
+          onClick: () => navigate('/teams'),
         }}
       >
         <ShareViewButton
@@ -200,13 +368,16 @@ export function TeamDetailView({
           copiedToastMessage="Link zum Team in die Zwischenablage kopiert!"
           getPayload={() => {
             const teamName = detail?.team.name ?? `Team #${teamId}`;
-            const leagueName = detail?.league.name ?? `Liga #${leagueId}`;
+            const leagueName = detail?.league.name ?? 'HeimspielRadar';
 
             const rankPart = detail?.standing
               ? ` · Platz #${detail.standing.rank} (${detail.standing.wins}-${detail.standing.losses})`
               : '';
 
-            const url = getTeamShareUrl(leagueId, teamId);
+            const url = getCanonicalTeamShareUrl(teamId, {
+              leagueId: detail?.league.id,
+              tab: activeTab,
+            });
 
             return {
               title: `${teamName} (${leagueName}) – HeimspielRadar`,
@@ -246,7 +417,7 @@ export function TeamDetailView({
                     <div className="min-w-0 space-y-1.5">
                       <button
                         type="button"
-                        onClick={() => navigate(`/leagues/${leagueId}`)}
+                        onClick={() => navigate(`/leagues/${detail.league.id}`)}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
                       >
                         <Trophy className="h-3 w-3" />
@@ -336,6 +507,68 @@ export function TeamDetailView({
                 )}
               </section>
 
+              {/* Wettbewerbs-Pills */}
+              {detail.competitions.length > 1 && (
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  data-testid="team-competition-pills"
+                >
+                  {detail.competitions.map((comp) => {
+                    const isActive = comp.leagueId === detail.league.id;
+
+                    return (
+                      <button
+                        key={comp.leagueId}
+                        type="button"
+                        data-testid={`team-competition-pill-${comp.leagueId}`}
+                        aria-pressed={isActive}
+                        onClick={() => setActiveLeagueId(comp.leagueId)}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                          isActive
+                            ? 'border-primary bg-primary/10 text-primary'
+                            : 'border-border/70 bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                        }`}
+                      >
+                        <Trophy className="h-3 w-3" />
+                        {comp.name}
+                        {comp.isCup && (
+                          <span className="rounded bg-amber-500/15 px-1 text-[9px] font-bold text-amber-600 dark:text-amber-400">
+                            Pokal
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Tabs */}
+              <div
+                role="tablist"
+                className="flex gap-1 rounded-xl border border-border/70 bg-card p-1"
+                data-testid="team-detail-tabs"
+              >
+                {TAB_ITEMS.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === tab.key}
+                    data-testid={`team-tab-${tab.key}`}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      activeTab === tab.key
+                        ? 'bg-primary text-primary-foreground shadow-xs'
+                        : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {activeTab === 'overview' && (
+                <>
               {/* Heim- vs. Auswärts-Split Cards */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <HomeAwaySplitCard
@@ -353,6 +586,8 @@ export function TeamDetailView({
                 />
               </div>
 
+              <RecordsSection records={detail.records} />
+
               {/* Team Recharts Grid */}
               <TeamCharts
                 teamShortName={
@@ -363,8 +598,15 @@ export function TeamDetailView({
                 leagueAverages={detail.leagueAverages}
                 hasFullScouting={detail.hasFullScouting}
                 margins={detail.margins}
+                quarterStats={detail.quarterStats}
+                rankHistory={detail.rankHistory}
               />
 
+                </>
+              )}
+
+              {activeTab === 'roster' && (
+                <>
               {/* Cold-Start Boxscore Sync Progress Banner */}
               <BoxscoreSyncBanner boxscoreStatus={roster?.boxscoreStatus} />
 
@@ -591,6 +833,11 @@ export function TeamDetailView({
                 )}
               </section>
 
+                </>
+              )}
+
+              {activeTab === 'schedule' && (
+                <>
               {/* Team-Spielplan: Kommende & Gespielte Spiele */}
               <section
                 className="rounded-2xl border border-border/70 bg-card shadow-xs overflow-hidden"
@@ -605,6 +852,32 @@ export function TeamDetailView({
                       {upcomingMatches.length} kommende · {playedMatches.length}{' '}
                       gespielte Partien
                     </p>
+                  </div>
+
+                  <div
+                    className="flex gap-1 rounded-lg border border-border/70 bg-background p-0.5"
+                    data-testid="team-schedule-scope-toggle"
+                  >
+                    {(
+                      [
+                        ['current', 'Aktueller Wettbewerb'],
+                        ['all', 'Alle Wettbewerbe'],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={scheduleScope === key}
+                        onClick={() => setScheduleScope(key)}
+                        className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                          scheduleScope === key
+                            ? 'bg-primary text-primary-foreground'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -704,6 +977,8 @@ export function TeamDetailView({
                   </div>
                 )}
               </section>
+                </>
+              )}
             </>
           )}
         </div>
@@ -716,7 +991,7 @@ export function TeamDetailView({
         onClose={() => setSelectedPlayerId(null)}
         onSelectTeam={(nextTeamId) => {
           if (nextTeamId !== teamId) {
-            navigate(`/leagues/${leagueId}/teams/${nextTeamId}`);
+            navigate(`/teams/${nextTeamId}?leagueId=${leagueId}`);
           }
         }}
         onSelectMatch={(matchId) => navigate(`/matches/${matchId}`)}

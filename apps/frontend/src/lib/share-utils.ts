@@ -49,6 +49,41 @@ export function getTeamShareUrl(leagueId: number, teamId: number): string {
   return `${getShareOrigin()}/leagues/${leagueId}/teams/${teamId}`;
 }
 
+export function getCanonicalTeamShareUrl(
+  teamId: number,
+  options?: { leagueId?: number; tab?: string },
+): string {
+  const base = `${getShareOrigin()}/teams/${teamId}`;
+  const params = new URLSearchParams();
+
+  if (
+    options?.leagueId != null &&
+    Number.isFinite(options.leagueId) &&
+    options.leagueId > 0
+  ) {
+    params.set('leagueId', String(options.leagueId));
+  }
+
+  if (options?.tab && options.tab !== 'overview') {
+    params.set('tab', options.tab);
+  }
+
+  const qs = params.toString();
+
+  return qs ? `${base}?${qs}` : base;
+}
+
+export function getTeamsHubShareUrl(searchQuery?: string): string {
+  const base = `${getShareOrigin()}/teams`;
+  const trimmed = searchQuery?.trim();
+
+  if (trimmed) {
+    return `${base}?q=${encodeURIComponent(trimmed)}`;
+  }
+
+  return base;
+}
+
 export function getPlayerShareUrl(
   leagueId: number,
   personId: number,
