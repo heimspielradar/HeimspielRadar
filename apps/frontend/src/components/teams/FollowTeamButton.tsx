@@ -6,6 +6,7 @@ import {
   useFollowedTeams,
   type FollowTeamInput,
 } from '@/lib/followed-teams-storage';
+import { removeTeamPushPreference } from '@/lib/team-push-storage';
 
 export interface FollowTeamButtonProps {
   team: FollowTeamInput;
@@ -29,6 +30,10 @@ export function FollowTeamButton({
     event.stopPropagation();
 
     const nowFollowing = toggleFollow(team);
+
+    if (!nowFollowing) {
+      void removeTeamPushPreference(team.teamId);
+    }
 
     showToast(
       nowFollowing

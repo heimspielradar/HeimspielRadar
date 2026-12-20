@@ -18,6 +18,7 @@ import type {
 } from '@sundayleague/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { FollowTeamButton } from '@/components/teams/FollowTeamButton';
+import { TeamPushSettingsPopover } from '@/components/teams/TeamPushSettingsPopover';
 import { Badge } from '@/components/ui/badge';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import {
@@ -438,6 +439,12 @@ export function TeamDetailView({
                             leagueName: detail.league.name,
                           }}
                           testId="team-detail-follow-button"
+                        />
+
+                        <TeamPushSettingsPopover
+                          teamId={detail.team.id}
+                          teamName={detail.team.name}
+                          size="default"
                         />
                       </div>
 

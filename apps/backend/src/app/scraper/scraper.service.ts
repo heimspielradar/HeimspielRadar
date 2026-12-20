@@ -102,6 +102,61 @@ export class ScraperService {
     @Optional() private readonly pushService?: PushService,
   ) {}
 
+  private async loadExistingMatchSnapshots(
+    db: DrizzleDb,
+    matchIds: number[],
+  ): Promise<
+    Map<
+      number,
+      {
+        kickoffDate: string | null;
+        kickoffTime: string | null;
+        venueId: number | null;
+        result: string | null;
+      }
+    >
+  > {
+    const map = new Map<
+      number,
+      {
+        kickoffDate: string | null;
+        kickoffTime: string | null;
+        venueId: number | null;
+        result: string | null;
+      }
+    >();
+
+    if (!this.pushService || matchIds.length === 0) {
+      return map;
+    }
+
+    try {
+      const existing = await db
+        .select({
+          id: matches.id,
+          kickoffDate: matches.kickoffDate,
+          kickoffTime: matches.kickoffTime,
+          venueId: matches.venueId,
+          result: matches.result,
+        })
+        .from(matches)
+        .where(inArray(matches.id, matchIds));
+
+      for (const row of existing) {
+        map.set(row.id, {
+          kickoffDate: row.kickoffDate,
+          kickoffTime: row.kickoffTime,
+          venueId: row.venueId,
+          result: row.result,
+        });
+      }
+    } catch {
+      // Non-fatal: fallback to empty previous snapshots if query is unavailable
+    }
+
+    return map;
+  }
+
   /**
    * Derives a non-empty name for a league, falling back to its metadata or ID when DBB returns null.
    */
@@ -491,6 +546,11 @@ export class ScraperService {
 
       // 5. Batch Upsert Matches
       if (matchRowsToUpsert.length > 0) {
+        const previousById = await this.loadExistingMatchSnapshots(
+          db,
+          matchRowsToUpsert.map((m) => m.id),
+        );
+
         await db
           .insert(matches)
           .values(matchRowsToUpsert)
@@ -511,12 +571,23 @@ export class ScraperService {
 
         if (this.pushService) {
           await this.pushService.handleMatchesUpdated(
-            matchRowsToUpsert.map((m) => ({
-              matchId: m.id,
-              kickoffDate: m.kickoffDate,
-              kickoffTime: m.kickoffTime,
-              venueId: m.venueId,
-            })),
+            matchRowsToUpsert.map((m) => {
+              const prev = previousById.get(m.id);
+
+              return {
+                matchId: m.id,
+                kickoffDate: m.kickoffDate,
+                kickoffTime: m.kickoffTime,
+                venueId: m.venueId,
+                result: m.result,
+                homeTeamId: m.homeTeamId,
+                guestTeamId: m.guestTeamId,
+                previousKickoffDate: prev?.kickoffDate ?? null,
+                previousKickoffTime: prev?.kickoffTime ?? null,
+                previousVenueId: prev?.venueId ?? null,
+                previousResult: prev?.result ?? null,
+              };
+            }),
           );
         }
       }
@@ -1222,6 +1293,11 @@ export class ScraperService {
       let syncedMatchesCount = 0;
 
       if (matchRowsToUpsert.length > 0) {
+        const previousById = await this.loadExistingMatchSnapshots(
+          db,
+          matchRowsToUpsert.map((m) => m.id),
+        );
+
         await db
           .insert(matches)
           .values(matchRowsToUpsert)
@@ -1243,12 +1319,23 @@ export class ScraperService {
 
         if (this.pushService) {
           await this.pushService.handleMatchesUpdated(
-            matchRowsToUpsert.map((m) => ({
-              matchId: m.id,
-              kickoffDate: m.kickoffDate,
-              kickoffTime: m.kickoffTime,
-              venueId: m.venueId,
-            })),
+            matchRowsToUpsert.map((m) => {
+              const prev = previousById.get(m.id);
+
+              return {
+                matchId: m.id,
+                kickoffDate: m.kickoffDate,
+                kickoffTime: m.kickoffTime,
+                venueId: m.venueId,
+                result: m.result,
+                homeTeamId: m.homeTeamId,
+                guestTeamId: m.guestTeamId,
+                previousKickoffDate: prev?.kickoffDate ?? null,
+                previousKickoffTime: prev?.kickoffTime ?? null,
+                previousVenueId: prev?.venueId ?? null,
+                previousResult: prev?.result ?? null,
+              };
+            }),
           );
         }
       }
