@@ -73,6 +73,8 @@ export function parseValidResultScore(
 
 /**
  * Anti-spam guard: Result pushes only fire for matches whose kickoffDate is at most 7 days old.
+ * Future kickoff dates are allowed so early-played ("vorverlegte") matches whose DBB date
+ * has not been updated yet still trigger result pushes immediately.
  */
 export function isRecentMatchForResultPush(
   kickoffDate?: string | null,
@@ -90,7 +92,7 @@ export function isRecentMatchForResultPush(
 
   const diffDays = (now.getTime() - matchDateMs) / (1000 * 60 * 60 * 24);
 
-  return diffDays >= -1 && diffDays <= RESULT_PUSH_MAX_AGE_DAYS;
+  return diffDays <= RESULT_PUSH_MAX_AGE_DAYS;
 }
 
 export interface TeamResultPushMessage {
@@ -1070,6 +1072,25 @@ export class PushService implements OnModuleInit {
             continue;
           }
 
+          // If date/time changed to a future slot, clear any previous kickoff delivery
+          // so the subscriber receives a fresh tip-off reminder for the rescheduled date.
+          if (dateChanged || timeChanged) {
+            const newDate = update.kickoffDate ?? fullMatch.kickoffDate;
+            const newTime = update.kickoffTime ?? fullMatch.kickoffTime;
+
+            if (!isReminderDue(sub.leadTime, newDate, newTime, now)) {
+              await this.db
+                .delete(teamPushDeliveries)
+                .where(
+                  and(
+                    eq(teamPushDeliveries.endpoint, sub.endpoint),
+                    eq(teamPushDeliveries.matchId, update.matchId),
+                    eq(teamPushDeliveries.eventType, 'kickoff'),
+                  ),
+                );
+            }
+          }
+
           const changeKey = `${sub.endpoint}|${update.matchId}`;
 
           if (alreadyNotifiedChangeKeys.has(changeKey)) {
@@ -1099,6 +1120,10 @@ export class PushService implements OnModuleInit {
           } else if (sendResult.success) {
             alreadyNotifiedChangeKeys.add(changeKey);
             notifiedCount += 1;
+          } else {
+            this.logger.warn(
+              `Failed to send schedule-change team push for match ${update.matchId}: ${sendResult.error ?? `HTTP ${sendResult.statusCode}`}`,
+            );
           }
         }
       }
@@ -1159,6 +1184,10 @@ export class PushService implements OnModuleInit {
               .onConflictDoNothing();
 
             notifiedCount += 1;
+          } else {
+            this.logger.warn(
+              `Failed to send result team push for match ${update.matchId}: ${sendResult.error ?? `HTTP ${sendResult.statusCode}`}`,
+            );
           }
         }
       }

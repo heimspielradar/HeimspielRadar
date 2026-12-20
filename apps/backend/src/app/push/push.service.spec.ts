@@ -553,13 +553,114 @@ describe('PushService', () => {
       expect(parseValidResultScore(null)).toBeNull();
     });
 
-    it('enforces the 7-day anti-spam guard for result pushes', () => {
+    it('enforces the 7-day anti-spam guard for stale results while allowing early-played future-dated games', () => {
       const now = new Date('2026-12-20T18:00:00Z');
 
       expect(isRecentMatchForResultPush('2026-12-20', now)).toBe(true);
       expect(isRecentMatchForResultPush('2026-12-14', now)).toBe(true);
+      expect(isRecentMatchForResultPush('2027-03-20', now)).toBe(true);
       expect(isRecentMatchForResultPush('2026-12-01', now)).toBe(false);
       expect(isRecentMatchForResultPush(null, now)).toBe(false);
+    });
+
+    it('clears prior kickoff delivery when a subscribed team match is rescheduled to a future date', async () => {
+      mockConfig.get.mockImplementation((key: string) => {
+        if (key === 'VAPID_PUBLIC_KEY') {
+          return 'test-pub';
+        }
+
+        if (key === 'VAPID_PRIVATE_KEY') {
+          return 'test-priv';
+        }
+
+        return null;
+      });
+
+      await service.initVapidKeys();
+
+      let selectCall = 0;
+
+      mockDb.select.mockImplementation(() => {
+        selectCall += 1;
+
+        if (selectCall === 1) {
+          // active manual pushReminders
+          return {
+            from: jest.fn().mockReturnValue({
+              where: jest.fn().mockResolvedValue([]),
+            }),
+          };
+        }
+
+        if (selectCall === 2) {
+          // teamPushSubscriptions
+          return {
+            from: jest.fn().mockReturnValue({
+              where: jest.fn().mockResolvedValue([
+                {
+                  id: 1,
+                  endpoint: 'https://push.team-sub',
+                  p256dh: 'k',
+                  auth: 'a',
+                  teamId: 1270,
+                  notifyKickoff: true,
+                  leadTime: '1d',
+                  notifyResults: true,
+                },
+              ]),
+            }),
+          };
+        }
+
+        // existingResultDeliveries
+        return {
+          from: jest.fn().mockReturnValue({
+            where: jest.fn().mockResolvedValue([]),
+          }),
+        };
+      });
+
+      mockDb.query.matches.findFirst.mockResolvedValue({
+        id: 2894612,
+        homeTeamId: 1270,
+        guestTeamId: 1269,
+        kickoffDate: '2029-05-15',
+        kickoffTime: '18:00',
+        homeTeam: { name: 'SV Pfrondorf' },
+        guestTeam: { name: 'VfL Sindelfingen 3' },
+        venue: { name: 'Schönbuchhalle' },
+      });
+
+      const deleteWhere = jest.fn().mockResolvedValue({});
+      mockDb.delete.mockReturnValue({ where: deleteWhere });
+
+      const sendSpy = jest.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
+        success: true,
+        statusCode: 201,
+        expired: false,
+      });
+
+      const notified = await service.handleMatchesUpdated([
+        {
+          matchId: 2894612,
+          homeTeamId: 1270,
+          guestTeamId: 1269,
+          previousKickoffDate: '2026-12-20',
+          previousKickoffTime: '16:00',
+          kickoffDate: '2029-05-15',
+          kickoffTime: '18:00',
+        },
+      ]);
+
+      expect(notified).toBe(1);
+      expect(deleteWhere).toHaveBeenCalledTimes(1);
+      expect(sendSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            title: expect.stringContaining('Spieländerung'),
+          }),
+        }),
+      );
     });
 
     it('formats result push messages from the followed team perspective', () => {
