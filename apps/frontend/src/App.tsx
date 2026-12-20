@@ -10,6 +10,11 @@ import {
 import type { Match } from '@sundayleague/shared-types';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { FilterBar } from '@/components/filters/FilterBar';
+import {
+  LeagueDashboardView,
+  LeagueHubView,
+  TeamDetailView,
+} from '@/components/leagues';
 import { SettingsView } from '@/components/settings';
 import { AppHeader, NavigationDrawer } from '@/components/navigation';
 import { MapContainer } from '@/components/map';
@@ -442,6 +447,38 @@ function AppContent() {
         />
       );
     }
+  } else if (route.name === 'leagues-hub') {
+    content = (
+      <LeagueHubView
+        location={filters.location}
+        radiusKm={filters.radiusKm}
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
+  } else if (route.name === 'league-dashboard') {
+    content = (
+      <LeagueDashboardView
+        leagueId={route.leagueId}
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
+  } else if (route.name === 'team-detail') {
+    content = (
+      <TeamDetailView
+        leagueId={route.leagueId}
+        teamId={route.teamId}
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
   } else if (route.name === 'settings') {
     content = (
       <SettingsView

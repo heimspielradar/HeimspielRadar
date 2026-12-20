@@ -1,5 +1,8 @@
 export type RouteName =
   | 'main'
+  | 'leagues-hub'
+  | 'league-dashboard'
+  | 'team-detail'
   | 'settings'
   | 'match-detail'
   | 'story-hub'
@@ -11,6 +14,24 @@ export interface MainRoute {
   name: 'main';
   path: '/';
   matchId?: number | null;
+}
+
+export interface LeaguesHubRoute {
+  name: 'leagues-hub';
+  path: '/leagues';
+}
+
+export interface LeagueDashboardRoute {
+  name: 'league-dashboard';
+  path: string;
+  leagueId: number;
+}
+
+export interface TeamDetailRoute {
+  name: 'team-detail';
+  path: string;
+  leagueId: number;
+  teamId: number;
 }
 
 export type SettingsRoutePath =
@@ -53,6 +74,9 @@ export interface NotFoundRoute {
 
 export type Route =
   | MainRoute
+  | LeaguesHubRoute
+  | LeagueDashboardRoute
+  | TeamDetailRoute
   | SettingsRoute
   | MatchDetailRoute
   | StoryHubRoute

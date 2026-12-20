@@ -8,6 +8,7 @@ import {
   Settings,
   Shield,
   Sparkles,
+  Trophy,
   X,
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
@@ -54,6 +55,7 @@ export function NavigationDrawer({
   const isRadarActive = currentPath === '/' || currentPath === '';
   const isMapActive = isRadarActive && viewMode === 'map';
   const isListActive = isRadarActive && viewMode === 'list';
+  const isLeaguesActive = currentPath.startsWith('/leagues');
   const isStoryActive = currentPath.startsWith('/story') || currentPath.startsWith('/creator');
   const isSettingsActive = currentPath.startsWith('/settings');
   const isAdminActive = currentPath.startsWith('/admin');
@@ -217,6 +219,43 @@ export function NavigationDrawer({
                 </button>
               </div>
             </div>
+
+            {/* 2. Ligen & Stats */}
+            <button
+              type="button"
+              onClick={() => handleItemClick('/leagues')}
+              data-testid="nav-item-leagues"
+              className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition cursor-pointer ${
+                isLeaguesActive
+                  ? 'border-primary bg-primary/10 text-primary shadow-xs font-semibold'
+                  : 'border-border/60 bg-card/40 text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                    isLeaguesActive
+                      ? 'border-primary/40 bg-primary/20 text-primary'
+                      : 'border-border/60 bg-muted/40 text-muted-foreground'
+                  }`}
+                >
+                  <Trophy className="h-4 w-4" />
+                </div>
+
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-foreground">
+                    Ligen & Stats
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    Tabellen, Spielpläne & Statistiken
+                  </div>
+                </div>
+              </div>
+
+              {isLeaguesActive && (
+                <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+              )}
+            </button>
 
             {/* 3. Club Story Hub */}
             <button

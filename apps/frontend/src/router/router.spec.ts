@@ -76,6 +76,28 @@ describe('router URL parsing', () => {
     });
   });
 
+  it('parses /leagues, /leagues/:id, and /leagues/:leagueId/teams/:teamId', () => {
+    expect(parseRoute('/leagues')).toEqual({
+      name: 'leagues-hub',
+      path: '/leagues',
+    });
+    expect(parseRoute('/leagues/')).toEqual({
+      name: 'leagues-hub',
+      path: '/leagues',
+    });
+    expect(parseRoute('/leagues/42')).toEqual({
+      name: 'league-dashboard',
+      path: '/leagues/42',
+      leagueId: 42,
+    });
+    expect(parseRoute('/leagues/42/teams/108')).toEqual({
+      name: 'team-detail',
+      path: '/leagues/42/teams/108',
+      leagueId: 42,
+      teamId: 108,
+    });
+  });
+
   it('returns not-found for unknown paths', () => {
     expect(parseRoute('/unknown-page')).toEqual({
       name: 'not-found',
@@ -84,6 +106,18 @@ describe('router URL parsing', () => {
     expect(parseRoute('/matches/abc')).toEqual({
       name: 'not-found',
       path: '/matches/abc',
+    });
+    expect(parseRoute('/leagues/abc')).toEqual({
+      name: 'not-found',
+      path: '/leagues/abc',
+    });
+    expect(parseRoute('/leagues/0')).toEqual({
+      name: 'not-found',
+      path: '/leagues/0',
+    });
+    expect(parseRoute('/leagues/42/teams/xyz')).toEqual({
+      name: 'not-found',
+      path: '/leagues/42/teams/xyz',
     });
   });
 

@@ -31,6 +31,43 @@ export function parseRoute(pathname: string, search = ''): Route {
     };
   }
 
+  if (cleanPath === '/leagues') {
+    return {
+      name: 'leagues-hub',
+      path: '/leagues',
+    };
+  }
+
+  const teamDetailMatch = cleanPath.match(/^\/leagues\/(\d+)\/teams\/(\d+)$/);
+
+  if (teamDetailMatch) {
+    const leagueId = parseInt(teamDetailMatch[1], 10);
+    const teamId = parseInt(teamDetailMatch[2], 10);
+
+    if (Number.isFinite(leagueId) && leagueId > 0 && Number.isFinite(teamId) && teamId > 0) {
+      return {
+        name: 'team-detail',
+        path: cleanPath,
+        leagueId,
+        teamId,
+      };
+    }
+  }
+
+  const leagueDashboardMatch = cleanPath.match(/^\/leagues\/(\d+)$/);
+
+  if (leagueDashboardMatch) {
+    const leagueId = parseInt(leagueDashboardMatch[1], 10);
+
+    if (Number.isFinite(leagueId) && leagueId > 0) {
+      return {
+        name: 'league-dashboard',
+        path: cleanPath,
+        leagueId,
+      };
+    }
+  }
+
   if (
     cleanPath === '/settings' ||
     cleanPath === '/settings/notifications' ||

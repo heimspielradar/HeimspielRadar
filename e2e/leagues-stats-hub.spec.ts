@@ -1,0 +1,383 @@
+import { expect, test } from '@playwright/test';
+
+const MOCK_LEAGUES = [
+  {
+    id: 1,
+    dbbId: 52539,
+    name: 'Regionalliga Baden-Württemberg Frauen',
+    seasonId: 2026,
+    seasonName: '2026/2027',
+    verbandName: 'Baden-Württemberg',
+    skName: '1. Regionalliga',
+    akName: 'Senioren',
+    geschlecht: 'weiblich',
+    nearestDistanceKm: 4.2,
+    matchCount: 22,
+  },
+  {
+    id: 2,
+    dbbId: 52540,
+    name: 'Oberliga Württemberg Herren',
+    seasonId: 2026,
+    seasonName: '2026/2027',
+    verbandName: 'Baden-Württemberg',
+    skName: 'Oberliga',
+    akName: 'Senioren',
+    geschlecht: 'männlich',
+    nearestDistanceKm: 9.8,
+    matchCount: 18,
+  },
+];
+
+const MOCK_DASHBOARD = {
+  league: MOCK_LEAGUES[0],
+  dbbStandingsUrl: 'https://www.basketball-bund.net/static/#/liga/52539/tabelle',
+  totalMatchDays: 22,
+  currentMatchDay: 11,
+  hasFullScouting: false,
+  standings: {
+    overall: [
+      {
+        rank: 1,
+        teamId: 101,
+        teamDbbId: 437299,
+        teamName: 'USC Heidelberg 2',
+        shortName: 'USCH2',
+        games: 11,
+        wins: 11,
+        losses: 0,
+        points: 22,
+        pointsFor: 996,
+        pointsAgainst: 484,
+        diff: 512,
+        ppg: 90.5,
+        oppg: 44.0,
+        form: ['W', 'W', 'W', 'W', 'W'],
+      },
+      {
+        rank: 2,
+        teamId: 102,
+        teamDbbId: 437290,
+        teamName: 'MTV Stuttgart 2',
+        shortName: 'MTVS2',
+        games: 11,
+        wins: 8,
+        losses: 3,
+        points: 16,
+        pointsFor: 697,
+        pointsAgainst: 567,
+        diff: 130,
+        ppg: 63.4,
+        oppg: 51.5,
+        form: ['W', 'L', 'W', 'W', 'W'],
+      },
+      {
+        rank: 3,
+        teamId: 103,
+        teamDbbId: 437297,
+        teamName: 'TS Durlach',
+        shortName: 'Dur',
+        games: 11,
+        wins: 6,
+        losses: 5,
+        points: 12,
+        pointsFor: 614,
+        pointsAgainst: 584,
+        diff: 30,
+        ppg: 55.8,
+        oppg: 53.1,
+        form: ['L', 'W', 'L', 'W', 'W'],
+      },
+    ],
+    home: [
+      {
+        rank: 1,
+        teamId: 101,
+        teamDbbId: 437299,
+        teamName: 'USC Heidelberg 2',
+        shortName: 'USCH2',
+        games: 6,
+        wins: 6,
+        losses: 0,
+        points: 12,
+        pointsFor: 565,
+        pointsAgainst: 255,
+        diff: 310,
+        ppg: 94.2,
+        oppg: 42.5,
+        form: ['W', 'W', 'W'],
+      },
+      {
+        rank: 2,
+        teamId: 102,
+        teamDbbId: 437290,
+        teamName: 'MTV Stuttgart 2',
+        shortName: 'MTVS2',
+        games: 6,
+        wins: 5,
+        losses: 1,
+        points: 10,
+        pointsFor: 404,
+        pointsAgainst: 299,
+        diff: 105,
+        ppg: 67.3,
+        oppg: 49.8,
+        form: ['W', 'W', 'W'],
+      },
+    ],
+    away: [
+      {
+        rank: 1,
+        teamId: 101,
+        teamDbbId: 437299,
+        teamName: 'USC Heidelberg 2',
+        shortName: 'USCH2',
+        games: 5,
+        wins: 5,
+        losses: 0,
+        points: 10,
+        pointsFor: 431,
+        pointsAgainst: 229,
+        diff: 202,
+        ppg: 86.2,
+        oppg: 45.8,
+        form: ['W', 'W'],
+      },
+      {
+        rank: 2,
+        teamId: 102,
+        teamDbbId: 437290,
+        teamName: 'MTV Stuttgart 2',
+        shortName: 'MTVS2',
+        games: 5,
+        wins: 3,
+        losses: 2,
+        points: 6,
+        pointsFor: 293,
+        pointsAgainst: 268,
+        diff: 25,
+        ppg: 58.6,
+        oppg: 53.6,
+        form: ['L', 'W'],
+      },
+    ],
+  },
+  averages: {
+    ppg: 69.9,
+    oppg: 49.5,
+    ftPct: 56.2,
+    threePg: 5.3,
+    foulsPg: 16.6,
+  },
+  rankHistory: [
+    {
+      teamId: 101,
+      teamDbbId: 437299,
+      teamName: 'USC Heidelberg 2',
+      shortName: 'USCH2',
+      ranks: [
+        { matchDay: 1, rank: 1 },
+        { matchDay: 2, rank: 1 },
+      ],
+    },
+    {
+      teamId: 102,
+      teamDbbId: 437290,
+      teamName: 'MTV Stuttgart 2',
+      shortName: 'MTVS2',
+      ranks: [
+        { matchDay: 1, rank: 3 },
+        { matchDay: 2, rank: 2 },
+      ],
+    },
+  ],
+  teamStats: [
+    {
+      teamId: 101,
+      teamDbbId: 437299,
+      teamName: 'USC Heidelberg 2',
+      shortName: 'USCH2',
+      games: 11,
+      pts: 996,
+      twoMade: 305,
+      threeMade: 81,
+      ftMade: 143,
+      ftAtt: 224,
+      ftPct: 63.8,
+      fouls: 164,
+      foulsPg: 14.9,
+      eff: 1301,
+      effPg: 118.3,
+      hasFullScouting: false,
+    },
+    {
+      teamId: 102,
+      teamDbbId: 437290,
+      teamName: 'MTV Stuttgart 2',
+      shortName: 'MTVS2',
+      games: 11,
+      pts: 697,
+      twoMade: 231,
+      threeMade: 46,
+      ftMade: 97,
+      ftAtt: 211,
+      ftPct: 46.0,
+      fouls: 211,
+      foulsPg: 19.2,
+      eff: 760,
+      effPg: 69.1,
+      hasFullScouting: false,
+    },
+  ],
+  matches: [
+    {
+      id: 2915152,
+      leagueId: 1,
+      league: MOCK_LEAGUES[0],
+      matchDay: 2,
+      kickoffDate: '2026-09-19',
+      kickoffTime: '15:00',
+      homeTeam: { id: 102, dbbId: 437290, name: 'MTV Stuttgart 2', shortName: 'MTVS2' },
+      guestTeam: { id: 103, dbbId: 437297, name: 'TS Durlach', shortName: 'Dur' },
+      venue: { id: 106872, name: 'FEG Sporthalle', street: 'Johannesstr. 48', postalCode: '70176', city: 'Stuttgart', latitude: 48.778, longitude: 9.167 },
+      result: '56:55',
+      confirmed: true,
+    },
+    {
+      id: 2915201,
+      leagueId: 1,
+      league: MOCK_LEAGUES[0],
+      matchDay: 12,
+      kickoffDate: '2027-01-16',
+      kickoffTime: '17:30',
+      homeTeam: { id: 103, dbbId: 437297, name: 'TS Durlach', shortName: 'Dur' },
+      guestTeam: { id: 102, dbbId: 437290, name: 'MTV Stuttgart 2', shortName: 'MTVS2' },
+      venue: { id: 106900, name: 'Weiherhofhalle', street: 'Weiherstr. 1', postalCode: '76227', city: 'Karlsruhe', latitude: 48.994, longitude: 8.472 },
+      result: null,
+      confirmed: false,
+    },
+  ],
+  crossTable: {
+    '102': {
+      '103': [
+        { matchId: 2915152, result: '56:55', confirmed: true, kickoffDate: '2026-09-19', homePts: 56, guestPts: 55 },
+      ],
+    },
+  },
+};
+
+const MOCK_TEAM_DETAIL = {
+  league: MOCK_LEAGUES[0],
+  team: { id: 102, dbbId: 437290, name: 'MTV Stuttgart 2', shortName: 'MTVS2' },
+  standing: MOCK_DASHBOARD.standings.overall[1],
+  homeStanding: MOCK_DASHBOARD.standings.home[1],
+  awayStanding: MOCK_DASHBOARD.standings.away[1],
+  shootingStats: MOCK_DASHBOARD.teamStats[1],
+  leagueAverages: MOCK_DASHBOARD.averages,
+  hasFullScouting: false,
+  margins: [
+    {
+      matchId: 2915152,
+      matchDay: 2,
+      kickoffDate: '2026-09-19',
+      opponentTeamId: 103,
+      opponentName: 'TS Durlach',
+      opponentShortName: 'Dur',
+      isHome: true,
+      ptsFor: 56,
+      ptsAgainst: 55,
+      margin: 1,
+      result: 'W',
+    },
+  ],
+  matches: MOCK_DASHBOARD.matches,
+};
+
+test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/api/health', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'ok', lastSyncedAt: '2026-12-19T18:00:00Z' }),
+      });
+    });
+
+    await page.route(/\/api\/leagues(\?.*)?$/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_LEAGUES),
+      });
+    });
+
+    await page.route('**/api/leagues/1/dashboard', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_DASHBOARD),
+      });
+    });
+
+    await page.route('**/api/leagues/1/teams/102', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_TEAM_DETAIL),
+      });
+    });
+
+    await page.route(/\/api\/matches.*/, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_DASHBOARD.matches),
+      });
+    });
+  });
+
+  test('Navigates from NavigationDrawer to /leagues, opens dashboard tabs, and drills down to team detail', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // Open navigation drawer and click "Ligen & Stats"
+    const menuBtn = page.getByTestId('nav-menu-button');
+    await expect(menuBtn).toBeVisible();
+    await menuBtn.click();
+    const leaguesNavItem = page.getByTestId('nav-item-leagues');
+    await expect(leaguesNavItem).toBeVisible();
+    await leaguesNavItem.click();
+
+    await expect(page).toHaveURL(/\/leagues$/);
+    await expect(page.getByText('Regionalliga Baden-Württemberg Frauen').first()).toBeVisible();
+
+    // Open League Dashboard
+    await page.getByTestId('league-card-1').first().click();
+    await expect(page).toHaveURL(/\/leagues\/1$/);
+    await expect(page.getByTestId('league-dashboard-hero')).toBeVisible();
+
+    // Standings table shows overall and switches to Heim
+    const heidelbergRow = page.locator('tbody tr', { hasText: 'USC Heidelberg 2' }).first();
+    const stuttgartRow = page.locator('tbody tr', { hasText: 'MTV Stuttgart 2' }).first();
+    await expect(heidelbergRow).toBeVisible();
+    await page.getByRole('button', { name: 'Heim', exact: true }).click();
+    await expect(stuttgartRow).toBeVisible();
+    await page.getByRole('button', { name: 'Gesamt', exact: true }).click();
+
+    // Switch to Spielplan & Ergebnisse tab
+    await page.getByRole('tab', { name: /Spielplan/i }).click();
+    await expect(page.getByText('56:55')).toBeVisible();
+
+    // Switch to Team-Stats & H2H tab
+    await page.getByTestId('tab-stats').click();
+    await expect(page.getByText(/Kreuztabelle/i).first()).toBeVisible();
+
+    // Switch back to Tabelle & Charts and click MTV Stuttgart 2 row to open Team Detail
+    await page.getByTestId('tab-standings').click();
+    await stuttgartRow.click();
+
+    await expect(page).toHaveURL(/\/leagues\/1\/teams\/102$/);
+    await expect(page.getByRole('heading', { name: 'MTV Stuttgart 2' })).toBeVisible();
+  });
+});
