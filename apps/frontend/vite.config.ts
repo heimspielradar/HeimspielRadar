@@ -211,6 +211,21 @@ export default defineConfig({
             },
           },
           {
+            urlPattern: /\/api\/teams.*/i,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'api-teams-v1',
+              networkTimeoutSeconds: 5,
+              expiration: {
+                maxEntries: 100,
+                maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
             urlPattern: /^https:\/\/[a-c]\.tile\.openstreetmap\.org\/.*/i,
             handler: 'CacheFirst',
             options: {

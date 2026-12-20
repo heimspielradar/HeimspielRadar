@@ -1,21 +1,29 @@
 import type { Route } from './types';
 
-export function parseMatchIdFromSearch(search: string): number | null {
+function parsePositiveIntParam(search: string, key: string): number | null {
   if (!search) {
     return null;
   }
 
   const normalized = search.startsWith('?') ? search.slice(1) : search;
   const params = new URLSearchParams(normalized);
-  const matchIdStr = params.get('matchId');
+  const raw = params.get(key);
 
-  if (!matchIdStr) {
+  if (!raw) {
     return null;
   }
 
-  const id = parseInt(matchIdStr, 10);
+  const id = parseInt(raw, 10);
 
   return Number.isFinite(id) && id > 0 ? id : null;
+}
+
+export function parseMatchIdFromSearch(search: string): number | null {
+  return parsePositiveIntParam(search, 'matchId');
+}
+
+export function parseLeagueIdFromSearch(search: string): number | null {
+  return parsePositiveIntParam(search, 'leagueId');
 }
 
 export function parseRoute(pathname: string, search = ''): Route {
@@ -29,6 +37,28 @@ export function parseRoute(pathname: string, search = ''): Route {
       path: '/',
       matchId,
     };
+  }
+
+  if (cleanPath === '/teams') {
+    return {
+      name: 'teams-hub',
+      path: '/teams',
+    };
+  }
+
+  const canonicalTeamMatch = cleanPath.match(/^\/teams\/(\d+)$/);
+
+  if (canonicalTeamMatch) {
+    const teamId = parseInt(canonicalTeamMatch[1], 10);
+
+    if (Number.isFinite(teamId) && teamId > 0) {
+      return {
+        name: 'team-detail',
+        path: cleanPath,
+        teamId,
+        leagueId: parseLeagueIdFromSearch(search),
+      };
+    }
   }
 
   if (cleanPath === '/leagues') {

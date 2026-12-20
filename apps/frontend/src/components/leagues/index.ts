@@ -34,7 +34,11 @@ export {
   type LeagueTeamStatsH2HTabProps,
 } from './LeagueTeamStatsH2HTab';
 
-export { TeamDetailView, type TeamDetailViewProps } from './TeamDetailView';
+export {
+  TeamDetailView,
+  type TeamDetailTab,
+  type TeamDetailViewProps,
+} from './TeamDetailView';
 
 export {
   TeamCharts,

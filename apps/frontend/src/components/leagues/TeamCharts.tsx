@@ -5,6 +5,10 @@ import {
   CartesianGrid,
   Cell,
   Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
   PolarAngleAxis,
   PolarGrid,
   PolarRadiusAxis,
@@ -19,8 +23,10 @@ import {
 import type {
   LeagueAverages,
   PlayerSeasonStatsRow,
+  RankHistoryPoint,
   StandingsRow,
   TeamGameMargin,
+  TeamQuarterStats,
   TeamShootingStats,
 } from '@sundayleague/shared-types';
 import { useTheme } from '@/hooks';
@@ -36,6 +42,14 @@ export interface TeamChartsProps {
   leagueAverages: LeagueAverages;
   hasFullScouting: boolean;
   margins: TeamGameMargin[];
+  quarterStats?: TeamQuarterStats | null;
+  rankHistory?: RankHistoryPoint[];
+}
+
+function formatSigned(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+
+  return rounded > 0 ? `+${rounded}` : `${rounded}`;
 }
 
 function clampScore(value: number): number {
@@ -49,6 +63,8 @@ export function TeamCharts({
   leagueAverages,
   hasFullScouting,
   margins,
+  quarterStats = null,
+  rankHistory = [],
 }: TeamChartsProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === 'dark';
@@ -125,6 +141,18 @@ export function TeamCharts({
       },
     ];
   }, [standing, shootingStats, leagueAverages, hasFullScouting]);
+
+  const shootingProfile = React.useMemo(() => {
+    if (!shootingStats) {
+      return [];
+    }
+
+    return [
+      { name: '2er', value: shootingStats.twoMade * 2, color: pal.accent1 },
+      { name: '3er', value: shootingStats.threeMade * 3, color: pal.primary },
+      { name: 'Freiwürfe', value: shootingStats.ftMade, color: pal.secondary },
+    ];
+  }, [shootingStats, pal]);
 
   return (
     <div
@@ -235,6 +263,269 @@ export function TeamCharts({
             </RadarChart>
           </ResponsiveContainer>
         </div>
+      </section>
+
+      {/* Chart 3: Viertel-Analyse Q1-Q4 */}
+      <section
+        className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+        data-testid="team-quarter-analysis"
+      >
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-foreground">Viertel-Analyse</h3>
+          <p className="text-[11px] text-muted-foreground">
+            Ø erzielte vs. kassierte Punkte je Viertel
+            {quarterStats && quarterStats.sampleSize > 0
+              ? ` (${quarterStats.sampleSize} Spiele)`
+              : ''}
+          </p>
+        </div>
+
+        {!quarterStats || quarterStats.sampleSize === 0 ? (
+          <div
+            className="flex h-[240px] items-center justify-center text-center text-xs text-muted-foreground"
+            data-testid="team-quarter-empty"
+          >
+            Noch keine Viertelergebnisse vorhanden.
+          </div>
+        ) : (
+          <>
+            <div className="h-[220px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={quarterStats.quarters}
+                  margin={{ top: 12, right: 8, bottom: 4, left: -12 }}
+                >
+                  <CartesianGrid stroke={pal.grid} strokeDasharray="3 3" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 10, fill: pal.text }}
+                  />
+                  <YAxis tick={{ fontSize: 10, fill: pal.text }} />
+                  <Tooltip {...getRechartsTooltipProps(pal, isDark, 'bar')} />
+                  <Legend wrapperStyle={{ fontSize: 10 }} />
+                  <Bar
+                    dataKey="ptsFor"
+                    name="Erzielt"
+                    fill={pal.primary}
+                    radius={[4, 4, 0, 0]}
+                  />
+                  <Bar
+                    dataKey="ptsAgainst"
+                    name="Kassiert"
+                    fill={pal.secondary}
+                    radius={[4, 4, 0, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="mt-2 grid grid-cols-2 gap-2 text-center font-mono text-[11px]">
+              <div className="rounded-lg border border-border/60 bg-background/70 px-2 py-1.5">
+                <div className="font-bold text-foreground">
+                  {formatSigned(quarterStats.firstHalfDiff)}
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  1. Halbzeit Ø
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-background/70 px-2 py-1.5">
+                <div className="font-bold text-foreground">
+                  {formatSigned(quarterStats.secondHalfDiff)}
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  2. Halbzeit Ø
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Chart 4: Tabellenverlauf (Rank History) */}
+      <section
+        className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+        data-testid="team-rank-history"
+      >
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-foreground">Tabellenverlauf</h3>
+          <p className="text-[11px] text-muted-foreground">
+            Tabellenplatz nach Spieltag (Platz 1 oben)
+          </p>
+        </div>
+
+        {rankHistory.length === 0 ? (
+          <div className="flex h-[240px] items-center justify-center text-xs text-muted-foreground">
+            Noch kein Tabellenverlauf vorhanden.
+          </div>
+        ) : (
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={rankHistory}
+                margin={{ top: 12, right: 12, bottom: 4, left: -12 }}
+              >
+                <CartesianGrid stroke={pal.grid} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="matchDay"
+                  tick={{ fontSize: 10, fill: pal.text }}
+                  tickFormatter={(v) => `ST ${v}`}
+                />
+                <YAxis
+                  reversed
+                  allowDecimals={false}
+                  domain={[1, 'dataMax']}
+                  tick={{ fontSize: 10, fill: pal.text }}
+                />
+                <Tooltip
+                  {...getRechartsTooltipProps(pal, isDark, 'line')}
+                  labelFormatter={(v) => `Spieltag ${v}`}
+                  formatter={(val) => [`Platz ${val}`, 'Tabelle']}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="rank"
+                  name="Platz"
+                  stroke={pal.primary}
+                  strokeWidth={2.5}
+                  dot={{ r: 3, fill: pal.primary }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
+
+      {/* Chart 5: Offense vs. Defense pro Spiel */}
+      <section className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs">
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-foreground">
+            Offense vs. Defense
+          </h3>
+          <p className="text-[11px] text-muted-foreground">
+            Erzielte und kassierte Punkte pro Spiel
+          </p>
+        </div>
+
+        {margins.length === 0 ? (
+          <div className="flex h-[240px] items-center justify-center text-xs text-muted-foreground">
+            Noch keine beendeten Saisonspiele vorhanden.
+          </div>
+        ) : (
+          <div className="h-[250px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart
+                data={margins}
+                margin={{ top: 12, right: 12, bottom: 4, left: -12 }}
+              >
+                <CartesianGrid stroke={pal.grid} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="matchDay"
+                  tick={{ fontSize: 10, fill: pal.text }}
+                  tickFormatter={(v) => `ST ${v}`}
+                />
+                <YAxis
+                  domain={['dataMin - 5', 'dataMax + 5']}
+                  tick={{ fontSize: 10, fill: pal.text }}
+                />
+                <Tooltip
+                  {...getRechartsTooltipProps(pal, isDark, 'line')}
+                  labelFormatter={(v) => `Spieltag ${v}`}
+                />
+                <Legend wrapperStyle={{ fontSize: 10 }} />
+                <Line
+                  type="monotone"
+                  dataKey="ptsFor"
+                  name="Erzielt"
+                  stroke={pal.primary}
+                  strokeWidth={2}
+                  dot={{ r: 2.5 }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="ptsAgainst"
+                  name="Kassiert"
+                  stroke={pal.secondary}
+                  strokeWidth={2}
+                  dot={{ r: 2.5 }}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
+
+      {/* Chart 6: Wurfprofil Donut + KPIs */}
+      <section
+        className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+        data-testid="team-shooting-profile"
+      >
+        <div className="mb-3">
+          <h3 className="text-sm font-bold text-foreground">Wurfprofil</h3>
+          <p className="text-[11px] text-muted-foreground">
+            Herkunft der Punkte: 2er, 3er und Freiwürfe
+          </p>
+        </div>
+
+        {!shootingStats || shootingProfile.every((d) => d.value === 0) ? (
+          <div className="flex h-[240px] items-center justify-center text-xs text-muted-foreground">
+            Noch keine Wurfstatistiken vorhanden.
+          </div>
+        ) : (
+          <>
+            <div className="h-[190px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Tooltip {...getRechartsTooltipProps(pal, isDark, 'pie')} />
+                  <Legend wrapperStyle={{ fontSize: 10 }} />
+                  <Pie
+                    data={shootingProfile}
+                    dataKey="value"
+                    nameKey="name"
+                    innerRadius="55%"
+                    outerRadius="80%"
+                    paddingAngle={2}
+                    stroke="none"
+                  >
+                    {shootingProfile.map((d) => (
+                      <Cell key={d.name} fill={d.color} />
+                    ))}
+                  </Pie>
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="mt-2 grid grid-cols-4 gap-2 text-center font-mono text-[11px]">
+              <div className="rounded-lg border border-border/60 bg-background/70 px-1 py-1.5">
+                <div className="font-bold text-foreground">
+                  {shootingStats.ftPct.toFixed(1)}%
+                </div>
+                <div className="text-[10px] text-muted-foreground">FW%</div>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-background/70 px-1 py-1.5">
+                <div className="font-bold text-foreground">
+                  {(shootingStats.threeMade / Math.max(1, shootingStats.games)).toFixed(1)}
+                </div>
+                <div className="text-[10px] text-muted-foreground">3er/Sp</div>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-background/70 px-1 py-1.5">
+                <div className="font-bold text-foreground">
+                  {(shootingStats.twoMade / Math.max(1, shootingStats.games)).toFixed(1)}
+                </div>
+                <div className="text-[10px] text-muted-foreground">2er/Sp</div>
+              </div>
+
+              <div className="rounded-lg border border-border/60 bg-background/70 px-1 py-1.5">
+                <div className="font-bold text-foreground">
+                  {shootingStats.foulsPg.toFixed(1)}
+                </div>
+                <div className="text-[10px] text-muted-foreground">Fouls/Sp</div>
+              </div>
+            </div>
+          </>
+        )}
       </section>
     </div>
   );

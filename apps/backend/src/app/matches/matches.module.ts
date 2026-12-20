@@ -6,10 +6,11 @@ import { LeaguesController } from './leagues.controller';
 import { MatchesController } from './matches.controller';
 import { MatchesService } from './matches.service';
 import { PlayerStatsService } from './player-stats.service';
+import { TeamsController } from './teams.controller';
 
 @Module({
   imports: [DatabaseModule, ScraperModule],
-  controllers: [MatchesController, LeaguesController],
+  controllers: [MatchesController, LeaguesController, TeamsController],
   providers: [MatchesService, LeagueStatsService, PlayerStatsService],
   exports: [MatchesService, LeagueStatsService, PlayerStatsService],
 })

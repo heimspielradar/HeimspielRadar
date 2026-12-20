@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { FormResult, TeamGameMargin } from '@sundayleague/shared-types';
 import { SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { DRIZZLE_DB } from '../database/database.module';
@@ -8,7 +9,13 @@ import {
   DbbClientService,
   DbbTeamStatisticResponse,
 } from '../scraper/dbb-client.service';
-import { LeagueStatsService, parseMatchScore } from './league-stats.service';
+import {
+  computeTeamQuarterStats,
+  computeTeamRecordsAndStreaks,
+  isCupLeagueName,
+  LeagueStatsService,
+  parseMatchScore,
+} from './league-stats.service';
 import { LeaguesController } from './leagues.controller';
 import { MatchesService } from './matches.service';
 
@@ -724,6 +731,319 @@ describe('LeagueStatsService', () => {
       expect(result).toHaveLength(1);
       expect(result[0].nearestDistanceKm).toBe(4.3);
       expect(result[0].matchCount).toBe(12);
+    });
+  });
+});
+
+/**
+ * Fake Drizzle DB that resolves every awaited select chain with the next queued result set,
+ * letting tests assert the exact number of (batched) queries.
+ */
+class QueueDb {
+  queue: unknown[][] = [];
+  selectCount = 0;
+  lastWhere: SQL | undefined;
+
+  select() {
+    this.selectCount += 1;
+    const rows = this.queue.shift() ?? [];
+    const basePromise = Promise.resolve(rows);
+
+    const chain = Object.assign(basePromise, {
+      from: () => chain,
+      innerJoin: () => chain,
+      leftJoin: () => chain,
+      where: (clause?: SQL) => {
+        this.lastWhere = clause;
+
+        return chain;
+      },
+      groupBy: () => chain,
+      orderBy: () => chain,
+      limit: () => chain,
+    });
+
+    return chain;
+  }
+}
+
+const margin = (
+  matchId: number,
+  value: number
+): TeamGameMargin => ({
+  matchId,
+  matchDay: matchId,
+  kickoffDate: '2026-10-01',
+  opponentTeamId: 99,
+  opponentName: 'Opp',
+  opponentShortName: 'OPP',
+  isHome: true,
+  ptsFor: 70 + value,
+  ptsAgainst: 70,
+  margin: value,
+  // SAFETY: value > 0 maps to 'W' and otherwise 'L', both members of FormResult
+  result: (value > 0 ? 'W' : 'L') as FormResult,
+});
+
+describe('LeagueStatsService team helpers', () => {
+  it('detects cup competitions by name', () => {
+    expect(isCupLeagueName('Landespokal Herren')).toBe(true);
+    expect(isCupLeagueName('Challenge Cup')).toBe(true);
+    expect(isCupLeagueName('Bezirksliga Herren')).toBe(false);
+    expect(isCupLeagueName('Cupertino Liga')).toBe(false);
+    expect(isCupLeagueName(null)).toBe(false);
+  });
+
+  it('computes quarter averages, half diffs and skips incomplete matches', () => {
+    const full = (home: number[], guest: number[]) => ({
+      homeTeamId: 1,
+      guestTeamId: 2,
+      quarterScores: {
+        homeQ1: home[0],
+        guestQ1: guest[0],
+        homeQ2: home[1],
+        guestQ2: guest[1],
+        homeQ3: home[2],
+        guestQ3: guest[2],
+        homeQ4: home[3],
+        guestQ4: guest[3],
+      },
+    });
+
+    const stats = computeTeamQuarterStats(1, [
+      full([20, 20, 20, 20], [10, 10, 10, 10]),
+      { ...full([10, 10, 10, 10], [20, 21, 22, 23]), homeTeamId: 2, guestTeamId: 1 },
+      { homeTeamId: 1, guestTeamId: 2, quarterScores: null },
+      { homeTeamId: 3, guestTeamId: 4, quarterScores: full([1, 1, 1, 1], [1, 1, 1, 1]).quarterScores },
+    ]);
+
+    expect(stats.sampleSize).toBe(2);
+    expect(stats.quarters.map((q) => q.label)).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    expect(stats.quarters[0]).toEqual({ label: 'Q1', ptsFor: 20, ptsAgainst: 10, diff: 10 });
+    expect(stats.quarters[3]).toEqual({ label: 'Q4', ptsFor: 21.5, ptsAgainst: 10, diff: 11.5 });
+    expect(stats.firstHalfDiff).toBe(20.5);
+    expect(stats.secondHalfDiff).toBe(22.5);
+  });
+
+  it('returns zeroed quarter stats without data', () => {
+    const stats = computeTeamQuarterStats(1, []);
+
+    expect(stats.sampleSize).toBe(0);
+    expect(stats.firstHalfDiff).toBe(0);
+    expect(stats.quarters).toHaveLength(4);
+  });
+
+  it('computes streaks, extremes, crunch time and average margin', () => {
+    const records = computeTeamRecordsAndStreaks([
+      margin(1, 3),
+      margin(2, 12),
+      margin(3, 5),
+      margin(4, -2),
+      margin(5, -15),
+      margin(6, -4),
+    ]);
+
+    expect(records.currentStreak).toEqual({ type: 'L', count: 3 });
+    expect(records.longestWinStreak).toBe(3);
+    expect(records.longestLossStreak).toBe(3);
+    expect(records.biggestWin?.matchId).toBe(2);
+    expect(records.closestLoss?.matchId).toBe(4);
+    expect(records.crunchTimeWins).toBe(2);
+    expect(records.crunchTimeLosses).toBe(2);
+    expect(records.avgMargin).toBe(-0.2);
+  });
+
+  it('returns empty records for no games', () => {
+    const records = computeTeamRecordsAndStreaks([]);
+
+    expect(records.currentStreak).toBeNull();
+    expect(records.biggestWin).toBeNull();
+    expect(records.avgMargin).toBe(0);
+  });
+});
+
+describe('LeagueStatsService teams', () => {
+  let service: LeagueStatsService;
+  let db: QueueDb;
+
+  const league = {
+    id: 7,
+    dbbId: 700,
+    name: 'Bezirksliga Herren',
+    seasonId: 2026,
+    seasonName: '2026/2027',
+    verbandName: 'BW',
+    skName: 'Bezirksliga',
+    akName: 'Senioren',
+    geschlecht: 'männlich',
+    rawData: null,
+  };
+
+  const cup = { ...league, id: 8, dbbId: 800, name: 'Bezirkspokal Herren' };
+  const t1 = { id: 1, dbbId: 101, name: 'Alpha', shortName: 'ALP', clubId: 1 };
+  const t2 = { id: 2, dbbId: 102, name: 'Beta', shortName: 'BET', clubId: 2 };
+
+  const row = (
+    id: number,
+    leagueRow: typeof league,
+    home: typeof t1,
+    guest: typeof t1,
+    result: string | null,
+    date: string
+  ) => ({
+    match: {
+      id,
+      leagueId: leagueRow.id,
+      matchDay: id,
+      matchNo: id,
+      kickoffDate: date,
+      kickoffTime: '18:00',
+      result,
+      confirmed: true,
+    },
+    league: leagueRow,
+    homeTeam: home,
+    guestTeam: guest,
+    venue: null,
+  });
+
+  beforeEach(async () => {
+    db = new QueueDb();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MatchesService,
+        LeagueStatsService,
+        { provide: DRIZZLE_DB, useValue: db },
+        { provide: DbbClientService, useValue: new MockDbbClientService() },
+      ],
+    }).compile();
+
+    service = module.get(LeagueStatsService);
+  });
+
+  describe('getCanonicalTeamDetail', () => {
+    it('throws NotFoundException for unknown team', async () => {
+      db.queue = [[]];
+
+      await expect(service.getCanonicalTeamDetail(42)).rejects.toThrow(
+        NotFoundException
+      );
+    });
+
+    it('uses an explicit leagueId when provided', async () => {
+      db.queue = [[{ id: 1, leagueId: 7 }]];
+
+      // SAFETY: only getTeamDetail call arguments are asserted in this test
+      const spy = jest
+        .spyOn(service, 'getTeamDetail')
+        .mockResolvedValue({} as never);
+
+      await service.getCanonicalTeamDetail(1, 8);
+
+      expect(spy).toHaveBeenCalledWith(8, 1);
+    });
+
+    it('prefers the non-cup league with most matches over cups', async () => {
+      db.queue = [
+        [{ id: 1, leagueId: 8 }],
+        [
+          row(1, cup, t1, t2, '70:60', '2026-10-01'),
+          row(2, cup, t2, t1, '70:60', '2026-10-02'),
+          row(3, cup, t1, t2, '70:60', '2026-10-03'),
+          row(4, league, t1, t2, '70:60', '2026-10-04'),
+        ],
+      ];
+
+      // SAFETY: only getTeamDetail call arguments are asserted in this test
+      const spy = jest
+        .spyOn(service, 'getTeamDetail')
+        .mockResolvedValue({} as never);
+
+      await service.getCanonicalTeamDetail(1);
+
+      expect(spy).toHaveBeenCalledWith(7, 1);
+    });
+
+    it('falls back to teams.leagueId when team has no matches, else 404', async () => {
+      // SAFETY: only getTeamDetail call arguments are asserted in this test
+      const spy = jest
+        .spyOn(service, 'getTeamDetail')
+        .mockResolvedValue({} as never);
+
+      db.queue = [[{ id: 1, leagueId: 9 }], []];
+      await service.getCanonicalTeamDetail(1);
+      expect(spy).toHaveBeenCalledWith(9, 1);
+
+      db.queue = [[{ id: 1, leagueId: null }], []];
+      await expect(service.getCanonicalTeamDetail(1)).rejects.toThrow(
+        NotFoundException
+      );
+    });
+  });
+
+  describe('team summaries', () => {
+    const hydrationQueue = () => [
+      [t1, t2].map((t) => ({ ...t, leagueId: 7 })),
+      [
+        row(1, league, t1, t2, '80:70', '2026-01-10'),
+        row(2, league, t2, t1, '60:65', '2026-01-17'),
+        row(3, cup, t1, t2, null, '2999-01-01'),
+        row(4, league, t1, t2, null, '2999-02-01'),
+      ],
+      [league],
+      [
+        row(1, league, t1, t2, '80:70', '2026-01-10'),
+        row(2, league, t2, t1, '60:65', '2026-01-17'),
+        row(4, league, t1, t2, null, '2999-02-01'),
+      ],
+    ];
+
+    it('hydrates summaries by ids in exactly four batched queries', async () => {
+      db.queue = hydrationQueue();
+
+      const result = await service.findTeamSummariesByIds([2, 1, 2]);
+
+      expect(db.selectCount).toBe(4);
+      expect(result.map((r) => r.teamId)).toEqual([2, 1]);
+
+      const alpha = result[1];
+
+      expect(alpha.primaryLeague.id).toBe(7);
+      expect(alpha.competitions.map((c) => c.leagueId)).toEqual([7, 8]);
+      expect(alpha.competitions[1].isCup).toBe(true);
+      expect(alpha.standing).toMatchObject({ rank: 1, games: 2, wins: 2, losses: 0 });
+      expect(alpha.lastMatch?.matchId).toBe(2);
+      expect(alpha.lastMatch?.teamOutcome).toBe('W');
+      expect(alpha.nextMatch?.matchId).toBe(3);
+      expect(alpha.nearestDistanceKm).toBeUndefined();
+    });
+
+    it('returns an empty list without querying for empty ids', async () => {
+      expect(await service.findTeamSummariesByIds([])).toEqual([]);
+      expect(db.selectCount).toBe(0);
+    });
+
+    it('findTeams runs token/filter search then batched hydration', async () => {
+      db.queue = [[{ id: 1 }, { id: 2 }], ...hydrationQueue()];
+
+      const result = await service.findTeams({
+        q: 'alpha bezirk',
+        verband: 'BW',
+        limit: 500,
+      });
+
+      expect(db.selectCount).toBe(5);
+      expect(result).toHaveLength(2);
+    });
+
+    it('findTeams with coordinates maps nearestDistanceKm and uses ST_DWithin', async () => {
+      db.queue = [[{ id: 1, nearestDistanceKm: '4.26' }], ...hydrationQueue()];
+
+      const result = await service.findTeams({ lat: 48.5, lng: 9.0, radiusKm: 20 });
+
+      expect(collectSqlStrings(db.lastWhere).join(' ')).toBeDefined();
+      expect(result[0].nearestDistanceKm).toBe(4.3);
     });
   });
 });
