@@ -777,4 +777,32 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
     await preview.getByRole('button', { name: /Liga & Tabelle/i }).click();
     await expect(page).toHaveURL(/\/leagues\/1$/);
   });
+
+  test('renders Share buttons across views and supports ?tab=, ?player=, and ?q= deep links', async ({
+    page,
+  }) => {
+    // 1. Main Radar has Share button
+    await page.goto('/');
+    await expect(page.getByTestId('share-view-button')).toBeVisible();
+
+    // 2. League Hub restores ?q= from URL and renders Share button
+    await page.goto('/leagues?q=Oberliga');
+    await expect(page.getByTestId('share-view-button')).toBeVisible();
+    await expect(page.getByTestId('league-hub-search')).toHaveValue('Oberliga');
+
+    // 3. League Dashboard syncs ?tab= & auto-opens PlayerDetailDrawer via ?player=
+    await page.goto('/leagues/1?tab=players&player=7001');
+    await expect(page.getByTestId('share-view-button')).toBeVisible();
+    const drawer = page.getByTestId('player-detail-drawer');
+    await expect(drawer).toBeVisible();
+    await expect(drawer.getByTestId('player-detail-share-button')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await expect(page).toHaveURL(/\/leagues\/1\?tab=players$/);
+
+    // 4. Team Detail renders Share button and auto-opens PlayerDetailDrawer via ?player=
+    await page.goto('/leagues/1/teams/102?player=7001');
+    await expect(page.getByTestId('share-view-button')).toBeVisible();
+    await expect(page.getByTestId('player-detail-drawer')).toBeVisible();
+  });
 });

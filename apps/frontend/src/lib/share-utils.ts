@@ -11,17 +11,65 @@ export interface ShareMatchData {
   url: string;
 }
 
+export interface ShareViewPayload {
+  title: string;
+  text: string;
+  url: string;
+  clipboardText?: string;
+}
+
+/**
+ * Returns the canonical app origin (falls back to https://heimspielradar.de outside browser).
+ */
+export function getShareOrigin(): string {
+  return typeof window !== 'undefined' && window.location?.origin
+    ? window.location.origin
+    : 'https://heimspielradar.de';
+}
+
 /**
  * Returns the canonical match sharing URL.
  * In browser context, respects origin; falls back to https://heimspielradar.de.
  */
 export function getMatchShareUrl(matchId: number): string {
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://heimspielradar.de';
+  return `${getShareOrigin()}/matches/${matchId}`;
+}
 
-  return `${origin}/matches/${matchId}`;
+export function getLeagueShareUrl(leagueId: number, tab?: string): string {
+  const base = `${getShareOrigin()}/leagues/${leagueId}`;
+
+  if (tab && tab !== 'standings') {
+    return `${base}?tab=${encodeURIComponent(tab)}`;
+  }
+
+  return base;
+}
+
+export function getTeamShareUrl(leagueId: number, teamId: number): string {
+  return `${getShareOrigin()}/leagues/${leagueId}/teams/${teamId}`;
+}
+
+export function getPlayerShareUrl(
+  leagueId: number,
+  personId: number,
+  options?: { teamId?: number },
+): string {
+  if (options?.teamId != null) {
+    return `${getShareOrigin()}/leagues/${leagueId}/teams/${options.teamId}?player=${personId}`;
+  }
+
+  return `${getShareOrigin()}/leagues/${leagueId}?tab=players&player=${personId}`;
+}
+
+export function getLeagueHubShareUrl(searchQuery?: string): string {
+  const base = `${getShareOrigin()}/leagues`;
+  const trimmed = searchQuery?.trim();
+
+  if (trimmed) {
+    return `${base}?q=${encodeURIComponent(trimmed)}`;
+  }
+
+  return base;
 }
 
 export interface FormatMatchShareTextOptions {
@@ -92,14 +140,12 @@ export interface ShareStoryOptions {
 }
 
 /**
- * Shares a match using navigator.share if available, otherwise falls back to clipboard.writeText.
+ * Generic view/page share helper using navigator.share (mobile) with clipboard fallback (desktop).
  */
-export async function shareMatch(
-  match: Match,
+export async function shareView(
+  payload: ShareViewPayload,
   options?: ShareMatchOptions
 ): Promise<ShareResult> {
-  const payload = getMatchSharePayload(match);
-
   // 1. Try native Web Share API (typically mobile)
   if (typeof navigator !== 'undefined' && 'share' in navigator) {
     try {
@@ -122,7 +168,7 @@ export async function shareMatch(
   }
 
   // 2. Fallback: Clipboard writeText (includes URL since clipboard has no separate URL parameter)
-  const fullShareText = formatMatchShareText(match, payload.url, { includeUrl: true });
+  const fullShareText = payload.clipboardText ?? `${payload.text} ${payload.url}`.trim();
 
   if (
     typeof navigator !== 'undefined' &&
@@ -144,7 +190,7 @@ export async function shareMatch(
     }
   }
 
-  // 3. Last fallback: prompt / execCommand fallback if needed
+  // 3. Last fallback: execCommand copy
   try {
     if (typeof document !== 'undefined') {
       const textarea = document.createElement('textarea');
@@ -174,6 +220,27 @@ export async function shareMatch(
   }
 
   return 'failed';
+}
+
+/**
+ * Shares a match using navigator.share if available, otherwise falls back to clipboard.writeText.
+ */
+export async function shareMatch(
+  match: Match,
+  options?: ShareMatchOptions
+): Promise<ShareResult> {
+  const payload = getMatchSharePayload(match);
+  const fullShareText = formatMatchShareText(match, payload.url, { includeUrl: true });
+
+  return shareView(
+    {
+      title: payload.title,
+      text: payload.text,
+      url: payload.url,
+      clipboardText: fullShareText,
+    },
+    options
+  );
 }
 
 /**

@@ -1,10 +1,15 @@
 import type { Match } from '@sundayleague/shared-types';
 import {
   formatMatchShareText,
+  getLeagueHubShareUrl,
+  getLeagueShareUrl,
   getMatchSharePayload,
   getMatchShareUrl,
+  getPlayerShareUrl,
+  getTeamShareUrl,
   shareMatch,
   shareMatchStory,
+  shareView,
 } from './share-utils';
 import * as storyGenerator from './story-image-generator';
 
@@ -285,6 +290,58 @@ describe('share-utils', () => {
       expect(mockAnchor.click).toHaveBeenCalled();
       expect(onSuccess).toHaveBeenCalledWith('downloaded');
       expect(mockWriteText).toHaveBeenCalled();
+    });
+  });
+
+  describe('view share URL builders & shareView', () => {
+    const originalNavigator = global.navigator;
+
+    afterEach(() => {
+      Object.defineProperty(global, 'navigator', {
+        value: originalNavigator,
+        configurable: true,
+        writable: true,
+      });
+    });
+
+    it('builds canonical league, team, player, and hub share URLs', () => {
+      expect(getLeagueShareUrl(224)).toMatch(/\/leagues\/224$/);
+      expect(getLeagueShareUrl(224, 'standings')).toMatch(/\/leagues\/224$/);
+      expect(getLeagueShareUrl(224, 'players')).toMatch(/\/leagues\/224\?tab=players$/);
+      expect(getTeamShareUrl(224, 306)).toMatch(/\/leagues\/224\/teams\/306$/);
+      expect(getPlayerShareUrl(224, 7001)).toMatch(/\/leagues\/224\?tab=players&player=7001$/);
+      expect(getPlayerShareUrl(224, 7001, { teamId: 306 })).toMatch(/\/leagues\/224\/teams\/306\?player=7001$/);
+      expect(getLeagueHubShareUrl()).toMatch(/\/leagues$/);
+      expect(getLeagueHubShareUrl('Pfrondorf')).toMatch(/\/leagues\?q=Pfrondorf$/);
+    });
+
+    it('shares a generic view via navigator.share or clipboard fallback', async () => {
+      const mockWriteText = jest.fn().mockResolvedValue(undefined);
+
+      Object.defineProperty(global, 'navigator', {
+        value: {
+          clipboard: { writeText: mockWriteText },
+        },
+        configurable: true,
+        writable: true,
+      });
+
+      const onSuccess = jest.fn();
+
+      const result = await shareView(
+        {
+          title: 'BBW4 Kreisliga Mitte – HeimspielRadar',
+          text: '🏀 BBW4 Kreisliga Mitte (Tabelle & Charts) auf HeimspielRadar',
+          url: 'https://heimspielradar.app/leagues/224',
+        },
+        { onSuccess },
+      );
+
+      expect(result).toBe('copied');
+      expect(mockWriteText).toHaveBeenCalledWith(
+        '🏀 BBW4 Kreisliga Mitte (Tabelle & Charts) auf HeimspielRadar https://heimspielradar.app/leagues/224',
+      );
+      expect(onSuccess).toHaveBeenCalledWith('copied');
     });
   });
 });

@@ -171,15 +171,21 @@ export default defineConfig({
       },
       workbox: {
         inlineWorkboxRuntime: true,
+        cleanupOutdatedCaches: true,
         importScripts: ['/sw-push.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
+            urlPattern: /\/api\/leagues\/\d+\/boxscores\/.*/i,
+            handler: 'NetworkOnly',
+          },
+          {
             urlPattern: /\/api\/matches.*/i,
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
-              cacheName: 'api-matches-cache',
+              cacheName: 'api-matches-v2',
+              networkTimeoutSeconds: 5,
               expiration: {
                 maxEntries: 100,
                 maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
@@ -191,9 +197,10 @@ export default defineConfig({
           },
           {
             urlPattern: /\/api\/leagues.*/i,
-            handler: 'StaleWhileRevalidate',
+            handler: 'NetworkFirst',
             options: {
-              cacheName: 'api-leagues-cache',
+              cacheName: 'api-leagues-v2',
+              networkTimeoutSeconds: 5,
               expiration: {
                 maxEntries: 100,
                 maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days

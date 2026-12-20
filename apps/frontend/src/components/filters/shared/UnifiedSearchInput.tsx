@@ -319,6 +319,26 @@ export function UnifiedSearchInput({
     }
 
     if (combinedItems.length > 0) {
+      const qLower = q.toLowerCase();
+      const isPostalCodeQuery = /^\d{4,5}$/.test(q);
+
+      // Prefer a direct team match over an online/fuzzy city suggestion when user searches a club name
+      const matchingTeam = !isPostalCodeQuery
+        ? teamSuggestions.find(
+            (team) =>
+              team.name.toLowerCase().includes(qLower) ||
+              Boolean(team.shortName?.toLowerCase().includes(qLower)),
+          )
+        : undefined;
+
+      const hasCuratedCityMatch = localCitySuggestions.length > 0;
+
+      if (matchingTeam && !hasCuratedCityMatch) {
+        handleTeamClick(matchingTeam);
+
+        return;
+      }
+
       const first = combinedItems[0];
 
       if (first.kind === 'city') {
@@ -328,6 +348,39 @@ export function UnifiedSearchInput({
       }
 
       return;
+    }
+
+    // Fast-Enter path (user pressed Enter before debounce completed): check teams & Photon
+    const isPostalCodeQuery = /^\d{4,5}$/.test(q);
+
+    if (!isPostalCodeQuery) {
+      setIsSearchingTeams(true);
+
+      try {
+        const res = await fetch(`/api/matches/teams?q=${encodeURIComponent(q)}`);
+
+        if (res.ok) {
+          // SAFETY: /api/matches/teams returns TeamSuggestion[]
+          const teams = (await res.json()) as TeamSuggestion[];
+          const qLower = q.toLowerCase();
+
+          const directMatch = teams.find(
+            (team) =>
+              team.name.toLowerCase().includes(qLower) ||
+              Boolean(team.shortName?.toLowerCase().includes(qLower)),
+          );
+
+          if (directMatch && searchCuratedCities(q, 1).length === 0) {
+            handleTeamClick(directMatch);
+
+            return;
+          }
+        }
+      } catch {
+        // Fall through to geocoding / raw team fallback
+      } finally {
+        setIsSearchingTeams(false);
+      }
     }
 
     // Try online Photon geocode if user pressed Enter

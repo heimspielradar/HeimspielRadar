@@ -34,6 +34,7 @@ import {
 import { PwaInstallBanner, ReloadPrompt } from '@/components/pwa';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { TopLoadingBar } from '@/components/ui/TopLoadingBar';
 import { compareMatchesChronologically } from '@/lib/date-utils';
 import {
@@ -221,6 +222,27 @@ function MainView({
             <span>{filters.activeFilterCount} aktiv</span>
           </button>
         )}
+
+        <ShareViewButton
+          ariaLabel="Aktuelle Radar-Ansicht teilen"
+          copiedToastMessage="Link zum HeimspielRadar in die Zwischenablage kopiert!"
+          getPayload={() => {
+            const url =
+              typeof window !== 'undefined'
+                ? window.location.href
+                : 'https://heimspielradar.de/';
+
+            const contextLabel = filters.teamQuery
+              ? `Spiele von ${filters.teamQuery}`
+              : `Basketball-Spiele rund um ${filters.location.name}`;
+
+            return {
+              title: `${contextLabel} – HeimspielRadar`,
+              text: `🏀 ${contextLabel} auf HeimspielRadar`,
+              url,
+            };
+          }}
+        />
       </AppHeader>
 
       {/* Offline Status Banner */}

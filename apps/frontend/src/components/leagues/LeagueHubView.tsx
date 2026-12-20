@@ -17,8 +17,10 @@ import type { LeagueSummary } from '@sundayleague/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import type { LocationReference } from '@/lib/geo-utils';
 import { useLeagueFavorites } from '@/lib/league-favorites-storage';
+import { getLeagueHubShareUrl } from '@/lib/share-utils';
 import { useLeaguesDirectory } from '@/lib/use-league-stats';
 
 export interface LeagueHubViewProps {
@@ -190,8 +192,16 @@ export function LeagueHubView({
   onOpenNav,
   navigate,
 }: LeagueHubViewProps) {
-  const [searchInput, setSearchInput] = React.useState<string>('');
-  const [debouncedQuery, setDebouncedQuery] = React.useState<string>('');
+  const initialQuery = React.useMemo(() => {
+    if (typeof window === 'undefined') {
+      return '';
+    }
+
+    return new URLSearchParams(window.location.search).get('q')?.trim() ?? '';
+  }, []);
+
+  const [searchInput, setSearchInput] = React.useState<string>(initialQuery);
+  const [debouncedQuery, setDebouncedQuery] = React.useState<string>(initialQuery);
   const [selectedVerband, setSelectedVerband] = React.useState<string>('');
   const [selectedGender, setSelectedGender] = React.useState<string>('');
   const [selectedAgeClass, setSelectedAgeClass] = React.useState<string>('');
@@ -205,6 +215,28 @@ export function LeagueHubView({
 
     return () => clearTimeout(timer);
   }, [searchInput]);
+
+  // Keep ?q= in sync with the URL so hub searches are directly shareable
+  React.useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+
+    if (debouncedQuery) {
+      url.searchParams.set('q', debouncedQuery);
+    } else {
+      url.searchParams.delete('q');
+    }
+
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (next !== current) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, [debouncedQuery]);
 
   const { favoriteIds, recentIds, isFavorite, toggleFavorite } =
     useLeagueFavorites();
@@ -309,34 +341,18 @@ export function LeagueHubView({
     [afterAgeClass],
   );
 
-  const filteredLeagues = React.useMemo(() => {
-    const queryLower = searchInput.trim().toLowerCase();
+  const isSearchPending = searchInput.trim() !== debouncedQuery;
+  const isResultsLoading = isDirectoryLoading || isSearchPending;
 
+  const filteredLeagues = React.useMemo(() => {
     return afterAgeClass.filter((league) => {
       if (selectedSkillLevel && league.skName !== selectedSkillLevel) {
         return false;
       }
 
-      if (queryLower.length > 0 && debouncedQuery.toLowerCase() !== queryLower) {
-        const haystack = [
-          league.name,
-          league.verbandName,
-          league.akName,
-          league.skName,
-          league.geschlecht,
-        ]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-
-        if (!haystack.includes(queryLower)) {
-          return false;
-        }
-      }
-
       return true;
     });
-  }, [afterAgeClass, selectedSkillLevel, searchInput, debouncedQuery]);
+  }, [afterAgeClass, selectedSkillLevel]);
 
   // Reset downstream cascade selections if no longer valid
   React.useEffect(() => {
@@ -416,7 +432,26 @@ export function LeagueHubView({
           label: 'Radar',
           onClick: onNavigateHome,
         }}
-      />
+      >
+        <ShareViewButton
+          ariaLabel="Ligen & Stats Hub teilen"
+          copiedToastMessage="Link zum Ligen-Hub in die Zwischenablage kopiert!"
+          getPayload={() => {
+            const activeQuery = searchInput.trim();
+            const url = getLeagueHubShareUrl(activeQuery);
+
+            return {
+              title: activeQuery
+                ? `Suche „${activeQuery}“ – Ligen & Stats – HeimspielRadar`
+                : 'Ligen & Stats Hub – HeimspielRadar',
+              text: activeQuery
+                ? `🏀 Ligen & Teams für „${activeQuery}“ auf HeimspielRadar`
+                : '🏀 Tabellen, Spielpläne & Statistiken auf HeimspielRadar',
+              url,
+            };
+          }}
+        />
+      </AppHeader>
 
       <main className="flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
         <div className="mx-auto max-w-6xl space-y-6 pb-10">
@@ -482,6 +517,13 @@ export function LeagueHubView({
                 data-testid="league-hub-search"
                 className="h-10 w-full rounded-xl border border-border/80 bg-background pl-9 pr-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
               />
+
+              {isResultsLoading && searchInput.trim().length > 0 && (
+                <Loader2
+                  className="pointer-events-none absolute right-9 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-primary"
+                  aria-hidden="true"
+                />
+              )}
 
               {searchInput && (
                 <button
@@ -581,12 +623,16 @@ export function LeagueHubView({
               <div className="flex items-center justify-between border-t border-border/50 pt-2.5">
                 <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                   <Filter className="h-3.5 w-3.5 text-primary" />
-                  <span>
-                    <strong className="text-foreground">
-                      {filteredLeagues.length}
-                    </strong>{' '}
-                    passende {filteredLeagues.length === 1 ? 'Liga' : 'Ligen'}
-                  </span>
+                  {isResultsLoading ? (
+                    <span>Suche Ligen & Teams...</span>
+                  ) : (
+                    <span>
+                      <strong className="text-foreground">
+                        {filteredLeagues.length}
+                      </strong>{' '}
+                      passende {filteredLeagues.length === 1 ? 'Liga' : 'Ligen'}
+                    </span>
+                  )}
                 </span>
 
                 <Button
@@ -738,15 +784,19 @@ export function LeagueHubView({
                   {hasActiveFilters ? 'Suchergebnisse' : 'Alle Ligen'}
                 </h2>
                 <Badge variant="outline" className="font-mono text-[10px]">
-                  {filteredLeagues.length}
+                  {isResultsLoading ? '...' : filteredLeagues.length}
                 </Badge>
               </div>
             </div>
 
-            {isDirectoryLoading ? (
+            {isResultsLoading ? (
               <div className="flex items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card py-12 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                <span>Ligenverzeichnis wird geladen...</span>
+                <span>
+                  {searchInput.trim()
+                    ? 'Suche Ligen & Teams...'
+                    : 'Ligenverzeichnis wird geladen...'}
+                </span>
               </div>
             ) : filteredLeagues.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 bg-card/40 px-4 py-12 text-center">
