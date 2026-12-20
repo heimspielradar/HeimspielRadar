@@ -18,6 +18,7 @@ import {
 } from 'recharts';
 import type {
   LeagueAverages,
+  PlayerSeasonStatsRow,
   StandingsRow,
   TeamGameMargin,
   TeamShootingStats,
@@ -236,5 +237,223 @@ export function TeamCharts({
         </div>
       </section>
     </div>
+  );
+}
+
+export interface RosterScoringShareChartProps {
+  players: PlayerSeasonStatsRow[];
+  anonymousSummary: PlayerSeasonStatsRow | null;
+  onSelectPlayer?: (personId: number) => void;
+}
+
+interface RosterBarDatum {
+  personId: number;
+  label: string;
+  name: string;
+  pts: number;
+  ppg: number;
+  games: number;
+  sharePct: number;
+  isAnonymous: boolean;
+}
+
+interface RosterTickProps {
+  x?: number;
+  y?: number;
+  payload?: { value?: string };
+  anonymousLabels: Set<string>;
+  textStrong: string;
+  textMuted: string;
+}
+
+function RosterAxisTick({
+  x = 0,
+  y = 0,
+  payload,
+  anonymousLabels,
+  textStrong,
+  textMuted,
+}: RosterTickProps) {
+  const label = payload?.value ?? '';
+  const isAnon = anonymousLabels.has(label);
+
+  return (
+    <text
+      x={x - 6}
+      y={y}
+      dy={3.5}
+      textAnchor="end"
+      fontSize={10}
+      fontStyle={isAnon ? 'italic' : 'normal'}
+      fill={isAnon ? textMuted : textStrong}
+    >
+      {label}
+    </text>
+  );
+}
+
+export function RosterScoringShareChart({
+  players,
+  anonymousSummary,
+  onSelectPlayer,
+}: RosterScoringShareChartProps) {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme === 'dark';
+  const pal = getLeagueChartPalette(isDark);
+
+  const chartRows: RosterBarDatum[] = React.useMemo(() => {
+    const combined: PlayerSeasonStatsRow[] = [...players];
+
+    if (anonymousSummary) {
+      combined.push(anonymousSummary);
+    }
+
+    const totalPts = combined.reduce((sum, p) => sum + Math.max(0, p.pts), 0);
+
+    return combined.map((p) => {
+      const isAnon = p.isAnonymous === true || p.personId <= 0;
+      const prefix = p.jerseyNo && !isAnon ? `#${p.jerseyNo} ` : '';
+      const rawLabel = `${prefix}${p.name}`;
+
+      const label =
+        rawLabel.length > 20 ? `${rawLabel.slice(0, 19)}…` : rawLabel;
+
+      const sharePct =
+        totalPts > 0
+          ? Number(((Math.max(0, p.pts) / totalPts) * 100).toFixed(1))
+          : 0;
+
+      return {
+        personId: p.personId,
+        label,
+        name: p.name,
+        pts: p.pts,
+        ppg: p.ppg,
+        games: p.games,
+        sharePct,
+        isAnonymous: isAnon,
+      };
+    });
+  }, [players, anonymousSummary]);
+
+  const anonymousLabels = React.useMemo(() => {
+    const set = new Set<string>();
+
+    for (const row of chartRows) {
+      if (row.isAnonymous) {
+        set.add(row.label);
+      }
+    }
+
+    return set;
+  }, [chartRows]);
+
+  if (chartRows.length === 0) {
+    return null;
+  }
+
+  const chartHeight = Math.max(200, chartRows.length * 28 + 36);
+
+  return (
+    <section
+      className="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+      data-testid="team-roster-scoring-chart"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-bold text-foreground">
+            Kader-Scoring-Anteile
+          </h3>
+          <p className="text-[11px] text-muted-foreground">
+            Saisonpunkte & Team-Anteil (%) aller eingesetzten Spieler inkl.
+            0-Punkte-Einsätze
+          </p>
+        </div>
+
+        <span className="rounded-md bg-muted px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
+          {chartRows.length} Einträge
+        </span>
+      </div>
+
+      <div style={{ height: chartHeight }} className="w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={chartRows}
+            layout="vertical"
+            margin={{ top: 4, right: 20, bottom: 4, left: 8 }}
+          >
+            <CartesianGrid stroke={pal.grid} horizontal={false} />
+            <XAxis type="number" tick={{ fontSize: 10, fill: pal.text }} />
+            <YAxis
+              type="category"
+              dataKey="label"
+              width={136}
+              tick={
+                <RosterAxisTick
+                  anonymousLabels={anonymousLabels}
+                  textStrong={pal.textStrong}
+                  textMuted={pal.text}
+                />
+              }
+            />
+            <Tooltip
+              {...getRechartsTooltipProps(pal, isDark, 'bar')}
+              formatter={(val, _, item) => {
+                // SAFETY: Recharts Bar item payload matches RosterBarDatum
+                const row = item.payload as RosterBarDatum;
+
+                return [
+                  `${val} PTS (${row.sharePct}% · ${row.ppg.toFixed(1)} PPG · ${row.games} Sp.)`,
+                  row.name,
+                ];
+              }}
+            />
+            <Bar
+              dataKey="pts"
+              radius={[0, 6, 6, 0]}
+              className="cursor-pointer"
+              onClick={(barData) => {
+                // SAFETY: Recharts Bar click payload contains RosterBarDatum fields
+                const clicked = barData as {
+                  personId?: number;
+                  isAnonymous?: boolean;
+                };
+
+                if (
+                  onSelectPlayer &&
+                  !clicked.isAnonymous &&
+                  clicked.personId != null &&
+                  clicked.personId > 0
+                ) {
+                  onSelectPlayer(clicked.personId);
+                }
+              }}
+            >
+              {chartRows.map((row, idx) => {
+                const fill = row.isAnonymous
+                  ? isDark
+                    ? '#475569'
+                    : '#94a3b8'
+                  : row.pts === 0
+                    ? isDark
+                      ? '#334155'
+                      : '#cbd5e1'
+                    : idx === 0
+                      ? pal.primary
+                      : pal.accent1;
+
+                return (
+                  <Cell
+                    key={`${row.personId}-${row.label}`}
+                    fill={fill}
+                    fillOpacity={row.isAnonymous ? 0.65 : 0.92}
+                  />
+                );
+              })}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </section>
   );
 }

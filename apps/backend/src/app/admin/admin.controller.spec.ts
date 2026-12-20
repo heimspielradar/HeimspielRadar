@@ -442,5 +442,85 @@ describe('AdminController', () => {
       });
       expect(mockScoringService.calculateTopMatches).toHaveBeenCalled();
     });
+
+    it('exposes activeBoxscoreRuns, triggers boxscore syncs, and retries failed boxscores', async () => {
+      // SAFETY: Partial test double matching BoxscoreSyncService contract
+      const mockBoxscoreSyncService = {
+        getActiveBoxscoreRuns: jest.fn().mockResolvedValue([
+          {
+            id: 77,
+            syncType: 'boxscores',
+            target: 'league:52539',
+            startedAt: new Date(),
+            finishedAt: null,
+            durationMs: null,
+            totalLeagues: 1,
+            successfulLeagues: 0,
+            syncedMatches: 2,
+            geocodedVenues: 0,
+            failuresCount: 0,
+            status: 'running',
+            errorMessage: null,
+            createdAt: new Date(),
+          },
+        ]),
+        enqueueTrackedLeaguesBoxscoreSync: jest.fn().mockResolvedValue({
+          trackedLeaguesCount: 2,
+          enqueuedCount: 1,
+          statuses: [{ activeRunId: 78, queueStatus: 'queued' }],
+        }),
+        enqueueLeagueBoxscoreSync: jest.fn().mockResolvedValue({
+          leagueId: 7,
+          dbbLeagueId: 52539,
+          totalPlayedMatches: 10,
+          cachedBoxscores: 5,
+          missingBoxscores: 5,
+          queueStatus: 'queued',
+          activeRunId: 79,
+          lastSyncedAt: null,
+        }),
+        retryFailedBoxscores: jest.fn().mockResolvedValue({
+          retriedCount: 2,
+          resolvedCount: 2,
+          stillFailingCount: 0,
+        }),
+      } as any;
+
+      const ctrl = new AdminController(
+        mockScraperService,
+        mockTelegramNotifier,
+        new AdminService(mockDb, mockTelegramNotifier),
+        mockDb,
+        undefined,
+        mockBoxscoreSyncService
+      );
+
+      const status = await ctrl.getStatus();
+
+      expect(status.activeBoxscoreRuns).toHaveLength(1);
+      expect(status.activeBoxscoreRuns?.[0].id).toBe(77);
+
+      const trackedRes = await ctrl.triggerSync({
+        type: 'boxscores',
+        target: 'tracked-leagues',
+      });
+
+      expect(trackedRes.success).toBe(true);
+      expect(trackedRes.runId).toBe(78);
+
+      const leagueRes = await ctrl.triggerSync({
+        type: 'boxscores',
+        target: 'league:52539',
+      });
+
+      expect(leagueRes.success).toBe(true);
+      expect(leagueRes.runId).toBe(79);
+
+      const retryRes = await ctrl.retryFailures();
+
+      expect(retryRes.retriedCount).toBe(3);
+      expect(retryRes.resolvedCount).toBe(3);
+      expect(retryRes.stillFailingCount).toBe(0);
+    });
   });
 });

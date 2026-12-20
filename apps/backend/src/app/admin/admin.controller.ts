@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -20,6 +21,7 @@ import {
 } from '@sundayleague/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import { syncRuns } from '../database/schema';
+import { BoxscoreSyncService } from '../scraper/boxscore-sync.service';
 import { ScraperService } from '../scraper/scraper.service';
 import { TelegramNotifierService } from '../scraper/telegram-notifier.service';
 import { TopMatchScoringService } from '../scraper/top-match-scoring.service';
@@ -57,7 +59,8 @@ export class AdminController {
     private readonly telegramNotifier: TelegramNotifierService,
     private readonly adminService: AdminService,
     @Optional() @Inject(DRIZZLE_DB) private readonly db: DrizzleDb | null,
-    @Optional() private readonly topMatchScoringService?: TopMatchScoringService
+    @Optional() private readonly topMatchScoringService?: TopMatchScoringService,
+    @Optional() private readonly boxscoreSyncService?: BoxscoreSyncService
   ) {}
 
   @Get('status')
@@ -77,8 +80,16 @@ export class AdminController {
     const activeSyncRunRaw = await this.scraperService.getActiveSyncRun();
     const recentRunsRaw = await this.scraperService.getRecentSyncRuns(1);
 
+    const activeBoxscoreRunsRaw = this.boxscoreSyncService
+      ? await this.boxscoreSyncService.getActiveBoxscoreRuns()
+      : [];
+
     const activeSyncRun = toSyncRunDto(activeSyncRunRaw);
     const lastSyncRun = toSyncRunDto(recentRunsRaw[0] ?? null);
+
+    const activeBoxscoreRuns = activeBoxscoreRunsRaw
+      .map((row) => toSyncRunDto(row))
+      .filter((row): row is SyncRun => row !== null);
 
     return {
       uptimeSeconds: Math.floor(process.uptime()),
@@ -92,6 +103,7 @@ export class AdminController {
       telegramConfigured: this.telegramNotifier.isConfigured(),
       activeSyncRun,
       lastSyncRun,
+      activeBoxscoreRuns,
     };
   }
 
@@ -109,12 +121,95 @@ export class AdminController {
 
   @Post('sync/trigger')
   async triggerSync(@Body() dto: SyncTriggerDto) {
-    return this.scraperService.triggerAuditedSync(dto);
+    if (dto.type === 'boxscores') {
+      if (!this.boxscoreSyncService) {
+        return {
+          success: false,
+          runId: 0,
+          status: 'error',
+        };
+      }
+
+      if (dto.target === 'tracked-leagues' || dto.target === 'all') {
+        const res =
+          await this.boxscoreSyncService.enqueueTrackedLeaguesBoxscoreSync();
+
+        const firstActiveRunId =
+          res.statuses.find(
+            (s) => s.activeRunId !== null && s.activeRunId !== undefined
+          )?.activeRunId ?? 0;
+
+        return {
+          success: true,
+          runId: firstActiveRunId,
+          status: res.enqueuedCount > 0 ? 'queued' : 'complete',
+          trackedLeaguesCount: res.trackedLeaguesCount,
+          enqueuedCount: res.enqueuedCount,
+        };
+      }
+
+      if (dto.target.startsWith('league:')) {
+        const leagueId = parseInt(dto.target.split(':')[1], 10);
+
+        if (Number.isNaN(leagueId)) {
+          throw new BadRequestException(
+            `Invalid league target: "${dto.target}"`
+          );
+        }
+
+        const status =
+          await this.boxscoreSyncService.enqueueLeagueBoxscoreSync(leagueId);
+
+        return {
+          success: true,
+          runId: status.activeRunId ?? 0,
+          status: status.queueStatus,
+          boxscoreStatus: status,
+        };
+      }
+
+      throw new BadRequestException(
+        `Unsupported boxscore sync target: "${dto.target}"`
+      );
+    }
+
+    return this.scraperService.triggerAuditedSync({
+      type: dto.type,
+      target: dto.target,
+    });
   }
 
   @Post('failures/retry')
   async retryFailures() {
-    return this.scraperService.retryFailed();
+    const leagueResult = await this.scraperService.retryFailed();
+
+    if (!this.boxscoreSyncService) {
+      return leagueResult;
+    }
+
+    const boxscoreResult =
+      await this.boxscoreSyncService.retryFailedBoxscores();
+
+    const remainingFailures = await this.scraperService.getFailures();
+
+    const retriedCount =
+      leagueResult.retriedCount + boxscoreResult.retriedCount;
+
+    const resolvedCount =
+      leagueResult.resolvedCount + boxscoreResult.resolvedCount;
+
+    const stillFailingCount =
+      leagueResult.stillFailingCount + boxscoreResult.stillFailingCount;
+
+    return {
+      retriedCount,
+      resolvedCount,
+      stillFailingCount,
+      failures: remainingFailures,
+      retriedLeagues: leagueResult.retriedLeagues,
+      resolved: resolvedCount,
+      stillFailing: stillFailingCount,
+    };
   }
 
   @Post('telegram/test')

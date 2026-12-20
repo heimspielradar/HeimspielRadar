@@ -7,6 +7,7 @@ import {
   Star,
   Table2,
   Trophy,
+  Users,
 } from 'lucide-react';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
@@ -15,9 +16,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLeagueFavorites } from '@/lib/league-favorites-storage';
 import { useLeagueDashboard } from '@/lib/use-league-stats';
 import { LeagueCharts } from './LeagueCharts';
+import { LeaguePlayersTab } from './LeaguePlayersTab';
 import { LeagueScheduleTab } from './LeagueScheduleTab';
 import { LeagueStandingsTable } from './LeagueStandingsTable';
 import { LeagueTeamStatsH2HTab } from './LeagueTeamStatsH2HTab';
+import { PlayerDetailDrawer } from './PlayerDetailDrawer';
 
 export interface LeagueDashboardViewProps {
   leagueId: number;
@@ -36,6 +39,10 @@ export function LeagueDashboardView({
 }: LeagueDashboardViewProps) {
   const { dashboard, isLoading, isFallback } = useLeagueDashboard(leagueId);
 
+  const [selectedPlayerId, setSelectedPlayerId] = React.useState<number | null>(
+    null,
+  );
+
   const { isFavorite, toggleFavorite, recordRecentLeague } =
     useLeagueFavorites();
 
@@ -44,6 +51,25 @@ export function LeagueDashboardView({
   }, [leagueId, recordRecentLeague]);
 
   const starred = isFavorite(leagueId);
+
+  const initialTab = React.useMemo(() => {
+    if (typeof window === 'undefined') {
+      return 'standings';
+    }
+
+    const tabParam = new URLSearchParams(window.location.search).get('tab');
+
+    if (
+      tabParam === 'standings' ||
+      tabParam === 'schedule' ||
+      tabParam === 'players' ||
+      tabParam === 'stats'
+    ) {
+      return tabParam;
+    }
+
+    return 'standings';
+  }, []);
 
   const handleSelectTeam = (teamId: number) => {
     navigate(`/leagues/${leagueId}/teams/${teamId}`);
@@ -199,13 +225,13 @@ export function LeagueDashboardView({
                 )}
               </section>
 
-              {/* 3 Main Tabs */}
-              <Tabs defaultValue="standings" className="w-full">
-                <TabsList className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl border border-border/70 bg-muted/60 p-1">
+              {/* 4 Main Tabs */}
+              <Tabs defaultValue={initialTab} className="w-full">
+                <TabsList className="grid h-auto w-full grid-cols-4 gap-1 rounded-xl border border-border/70 bg-muted/60 p-1">
                   <TabsTrigger
                     value="standings"
                     data-testid="tab-standings"
-                    className="flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm"
+                    className="flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     <Table2 className="h-3.5 w-3.5 shrink-0" />
                     <span className="sm:hidden">Tabelle</span>
@@ -215,19 +241,28 @@ export function LeagueDashboardView({
                   <TabsTrigger
                     value="schedule"
                     data-testid="tab-schedule"
-                    className="flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm"
+                    className="flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     <Calendar className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">Spielplan</span>
+                    <span>Spielplan</span>
+                  </TabsTrigger>
+
+                  <TabsTrigger
+                    value="players"
+                    data-testid="tab-players"
+                    className="flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-sm"
+                  >
+                    <Users className="h-3.5 w-3.5 shrink-0" />
+                    <span>Spieler</span>
                   </TabsTrigger>
 
                   <TabsTrigger
                     value="stats"
                     data-testid="tab-stats"
-                    className="flex items-center justify-center gap-1.5 py-2 text-xs sm:text-sm"
+                    className="flex items-center justify-center gap-1 px-1.5 py-2 text-[11px] sm:gap-1.5 sm:px-3 sm:text-sm"
                   >
                     <BarChart3 className="h-3.5 w-3.5 shrink-0" />
-                    <span className="sm:hidden">Stats & H2H</span>
+                    <span className="sm:hidden">H2H</span>
                     <span className="hidden sm:inline">Team-Stats & H2H</span>
                   </TabsTrigger>
                 </TabsList>
@@ -257,6 +292,15 @@ export function LeagueDashboardView({
                   />
                 </TabsContent>
 
+                <TabsContent value="players" className="mt-4">
+                  <LeaguePlayersTab
+                    leagueId={leagueId}
+                    standings={dashboard.standings.overall}
+                    onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
+                    onSelectTeam={handleSelectTeam}
+                  />
+                </TabsContent>
+
                 <TabsContent value="stats" className="mt-4">
                   <LeagueTeamStatsH2HTab
                     overallStandings={dashboard.standings.overall}
@@ -273,6 +317,14 @@ export function LeagueDashboardView({
           )}
         </div>
       </main>
+
+      <PlayerDetailDrawer
+        leagueId={leagueId}
+        personId={selectedPlayerId}
+        onClose={() => setSelectedPlayerId(null)}
+        onSelectTeam={handleSelectTeam}
+        onSelectMatch={handleSelectMatch}
+      />
     </div>
   );
 }

@@ -4,11 +4,13 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  FileX2,
   Home,
   Loader2,
   MapPin,
   Plane,
   Trophy,
+  Users,
 } from 'lucide-react';
 import type { StandingsRow } from '@sundayleague/shared-types';
 import { AppHeader } from '@/components/navigation';
@@ -18,8 +20,10 @@ import {
   formatDisplayDate,
   formatKickoffTime,
 } from '@/lib/date-utils';
-import { useTeamDetail } from '@/lib/use-league-stats';
-import { TeamCharts } from './TeamCharts';
+import { useTeamDetail, useTeamRoster } from '@/lib/use-league-stats';
+import { BoxscoreSyncBanner } from './LeaguePlayersTab';
+import { PlayerDetailDrawer } from './PlayerDetailDrawer';
+import { RosterScoringShareChart, TeamCharts } from './TeamCharts';
 
 export interface TeamDetailViewProps {
   leagueId: number;
@@ -112,6 +116,15 @@ export function TeamDetailView({
   navigate,
 }: TeamDetailViewProps) {
   const { detail, isLoading, isFallback } = useTeamDetail(leagueId, teamId);
+
+  const { roster, isLoading: isRosterLoading } = useTeamRoster(
+    leagueId,
+    teamId,
+  );
+
+  const [selectedPlayerId, setSelectedPlayerId] = React.useState<number | null>(
+    null,
+  );
 
   const sortedMatches = React.useMemo(() => {
     if (!detail) {
@@ -293,6 +306,232 @@ export function TeamDetailView({
                 margins={detail.margins}
               />
 
+              {/* Cold-Start Boxscore Sync Progress Banner */}
+              <BoxscoreSyncBanner boxscoreStatus={roster?.boxscoreStatus} />
+
+              {/* Kader-Scoring-Anteile Chart */}
+              {roster &&
+                (roster.players.length > 0 || roster.anonymousSummary) && (
+                  <RosterScoringShareChart
+                    players={roster.players}
+                    anonymousSummary={roster.anonymousSummary}
+                    onSelectPlayer={(pid) => setSelectedPlayerId(pid)}
+                  />
+                )}
+
+              {/* Dense Kader-Statistiktabelle */}
+              <section
+                className="rounded-2xl border border-border/70 bg-card shadow-xs overflow-hidden"
+                data-testid="team-roster-table"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/30 px-4 py-3">
+                  <div className="flex items-center gap-2">
+                    <Users className="h-4 w-4 text-primary" />
+                    <div>
+                      <h2 className="text-sm font-bold text-foreground">
+                        Kader-Statistiken
+                      </h2>
+                      <p className="text-[11px] text-muted-foreground">
+                        Saisonwerte aus digitalen Spielberichten · Klick auf
+                        Spieler öffnet Profil & Game-Log
+                      </p>
+                    </div>
+                  </div>
+
+                  {roster && (
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      {roster.players.length} Spieler
+                    </Badge>
+                  )}
+                </div>
+
+                {isRosterLoading && !roster ? (
+                  <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span>Kader-Statistiken werden geladen...</span>
+                  </div>
+                ) : !roster ||
+                  (roster.players.length === 0 && !roster.anonymousSummary) ? (
+                  <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-xs text-muted-foreground">
+                    <FileX2 className="h-5 w-5 opacity-60" />
+                    <span>
+                      {roster?.boxscoreStatus.totalPlayedMatches &&
+                      roster.boxscoreStatus.queueStatus === 'complete'
+                        ? 'Für diese Liga liegen keine digitalen Spielberichtsbögen (DBB.Scores) vor.'
+                        : 'Noch keine Kader-Boxscores für dieses Team vorhanden.'}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border/70 bg-muted/40 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                          <th className="w-10 py-2.5 pl-4 pr-1.5 text-center">
+                            #
+                          </th>
+                          <th className="py-2.5 pr-2">Spieler</th>
+                          <th className="px-1.5 py-2.5 text-right">Sp</th>
+                          <th className="px-1.5 py-2.5 text-right">PTS</th>
+                          <th className="px-1.5 py-2.5 text-right">PPG</th>
+                          <th className="px-1.5 py-2.5 text-right">3er</th>
+                          <th className="px-1.5 py-2.5 text-right">FW%</th>
+                          <th className="px-1.5 py-2.5 text-right">EFF</th>
+
+                          {roster.hasFullScouting && (
+                            <>
+                              <th className="px-1.5 py-2.5 text-right">REB</th>
+                              <th className="px-1.5 py-2.5 text-right">AST</th>
+                              <th className="px-1.5 py-2.5 text-right">STL</th>
+                            </>
+                          )}
+
+                          <th className="w-6 py-2.5 pr-3" />
+                        </tr>
+                      </thead>
+
+                      <tbody className="divide-y divide-border/40">
+                        {roster.players.map((p) => {
+                          const canOpenProfile =
+                            p.isAnonymous !== true && p.personId > 0;
+
+                          return (
+                            <tr
+                              key={p.personId}
+                              onClick={() => {
+                                if (canOpenProfile) {
+                                  setSelectedPlayerId(p.personId);
+                                }
+                              }}
+                              data-testid={`team-roster-row-${p.personId}`}
+                              className={`group transition-colors ${
+                                canOpenProfile
+                                  ? 'cursor-pointer hover:bg-muted/40'
+                                  : ''
+                              }`}
+                            >
+                              <td className="py-2.5 pl-4 pr-1.5 text-center font-mono text-[11px] text-muted-foreground">
+                                {p.jerseyNo ? `#${p.jerseyNo}` : '–'}
+                              </td>
+
+                              <td className="py-2.5 pr-2 font-semibold text-foreground transition-colors group-hover:text-primary">
+                                {p.name}
+                              </td>
+
+                              <td className="px-1.5 py-2.5 text-right font-mono text-muted-foreground">
+                                {p.games}
+                              </td>
+
+                              <td className="px-1.5 py-2.5 text-right font-mono font-bold text-foreground">
+                                {p.pts}
+                              </td>
+
+                              <td className="px-1.5 py-2.5 text-right font-mono font-semibold text-foreground">
+                                {p.ppg.toFixed(1)}
+                              </td>
+
+                              <td className="px-1.5 py-2.5 text-right font-mono text-muted-foreground">
+                                {p.threeMade}
+                              </td>
+
+                              <td className="px-1.5 py-2.5 text-right font-mono text-muted-foreground">
+                                {p.ftAtt > 0 ? `${p.ftPct.toFixed(1)}%` : '–'}
+                              </td>
+
+                              <td className="px-1.5 py-2.5 text-right font-mono font-semibold text-foreground">
+                                {p.effPg.toFixed(1)}
+                              </td>
+
+                              {roster.hasFullScouting && (
+                                <>
+                                  <td className="px-1.5 py-2.5 text-right font-mono text-muted-foreground">
+                                    {p.rpg != null ? p.rpg.toFixed(1) : '–'}
+                                  </td>
+                                  <td className="px-1.5 py-2.5 text-right font-mono text-muted-foreground">
+                                    {p.apg != null ? p.apg.toFixed(1) : '–'}
+                                  </td>
+                                  <td className="px-1.5 py-2.5 text-right font-mono text-muted-foreground">
+                                    {p.spg != null ? p.spg.toFixed(1) : '–'}
+                                  </td>
+                                </>
+                              )}
+
+                              <td className="py-2.5 pr-3 text-right">
+                                {canOpenProfile && (
+                                  <ChevronRight className="ml-auto h-3.5 w-3.5 text-muted-foreground opacity-40 transition group-hover:translate-x-0.5 group-hover:text-primary group-hover:opacity-100" />
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+
+                        {roster.anonymousSummary && (
+                          <tr
+                            data-testid="team-roster-anonymous-row"
+                            className="bg-muted/20 italic text-muted-foreground"
+                          >
+                            <td className="py-2.5 pl-4 pr-1.5 text-center font-mono text-[11px]">
+                              –
+                            </td>
+
+                            <td className="py-2.5 pr-2 font-medium">
+                              {roster.anonymousSummary.name}
+                            </td>
+
+                            <td className="px-1.5 py-2.5 text-right font-mono">
+                              {roster.anonymousSummary.games}
+                            </td>
+
+                            <td className="px-1.5 py-2.5 text-right font-mono font-semibold">
+                              {roster.anonymousSummary.pts}
+                            </td>
+
+                            <td className="px-1.5 py-2.5 text-right font-mono">
+                              {roster.anonymousSummary.ppg.toFixed(1)}
+                            </td>
+
+                            <td className="px-1.5 py-2.5 text-right font-mono">
+                              {roster.anonymousSummary.threeMade}
+                            </td>
+
+                            <td className="px-1.5 py-2.5 text-right font-mono">
+                              {roster.anonymousSummary.ftAtt > 0
+                                ? `${roster.anonymousSummary.ftPct.toFixed(1)}%`
+                                : '–'}
+                            </td>
+
+                            <td className="px-1.5 py-2.5 text-right font-mono">
+                              {roster.anonymousSummary.effPg.toFixed(1)}
+                            </td>
+
+                            {roster.hasFullScouting && (
+                              <>
+                                <td className="px-1.5 py-2.5 text-right font-mono">
+                                  {roster.anonymousSummary.rpg != null
+                                    ? roster.anonymousSummary.rpg.toFixed(1)
+                                    : '–'}
+                                </td>
+                                <td className="px-1.5 py-2.5 text-right font-mono">
+                                  {roster.anonymousSummary.apg != null
+                                    ? roster.anonymousSummary.apg.toFixed(1)
+                                    : '–'}
+                                </td>
+                                <td className="px-1.5 py-2.5 text-right font-mono">
+                                  {roster.anonymousSummary.spg != null
+                                    ? roster.anonymousSummary.spg.toFixed(1)
+                                    : '–'}
+                                </td>
+                              </>
+                            )}
+
+                            <td className="py-2.5 pr-3" />
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+
               {/* Team-Spielplan: Kommende & Gespielte Spiele */}
               <section
                 className="rounded-2xl border border-border/70 bg-card shadow-xs overflow-hidden"
@@ -410,6 +649,18 @@ export function TeamDetailView({
           )}
         </div>
       </main>
+
+      <PlayerDetailDrawer
+        leagueId={leagueId}
+        personId={selectedPlayerId}
+        onClose={() => setSelectedPlayerId(null)}
+        onSelectTeam={(nextTeamId) => {
+          if (nextTeamId !== teamId) {
+            navigate(`/leagues/${leagueId}/teams/${nextTeamId}`);
+          }
+        }}
+        onSelectMatch={(matchId) => navigate(`/matches/${matchId}`)}
+      />
     </div>
   );
 }

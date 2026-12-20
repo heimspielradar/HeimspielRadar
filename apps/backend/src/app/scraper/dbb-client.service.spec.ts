@@ -267,4 +267,54 @@ describe('DbbClientService', () => {
       expect(result.data?.teamStatistik?.statisticEntries).toHaveLength(1);
     });
   });
+
+  describe('fetchMatchBoxscore', () => {
+    let fetchSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      fetchSpy = jest.spyOn(global, 'fetch');
+    });
+
+    afterEach(() => {
+      fetchSpy.mockRestore();
+    });
+
+    it('should query /rest/match/id/{matchId}/boxscore', async () => {
+      const mockResponse = {
+        status: '0',
+        data: {
+          matchId: 2915152,
+          matchResult: {
+            heimV1stand: 14,
+            gastV1stand: 19,
+            heimHalbzeitstand: 9,
+            gastHalbzeitstand: 11,
+            heimV3stand: 18,
+            gastV3stand: 8,
+            heimV4stand: 15,
+            gastV4stand: 17,
+          },
+          matchBoxscore: {
+            homePlayerStats: [],
+            guestPlayerStats: [],
+          },
+        },
+      };
+
+      fetchSpy.mockResolvedValueOnce(
+        new Response(JSON.stringify(mockResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+
+      const result = await service.fetchMatchBoxscore(2915152);
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://www.basketball-bund.net/rest/match/id/2915152/boxscore',
+        expect.anything()
+      );
+      expect(result.data?.matchId).toBe(2915152);
+    });
+  });
 });

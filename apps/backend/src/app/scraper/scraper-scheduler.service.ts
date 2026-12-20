@@ -4,6 +4,7 @@ import {
   GERMAN_BASKETBALL_VERBAENDE,
   VerbandInfo,
 } from '@sundayleague/shared-types';
+import { BoxscoreSyncService } from './boxscore-sync.service';
 import { getActiveVerbaende, ScraperService } from './scraper.service';
 import { TopMatchScoringService } from './top-match-scoring.service';
 
@@ -32,7 +33,8 @@ export class ScraperSchedulerService {
 
   constructor(
     private readonly scraperService: ScraperService,
-    @Optional() private readonly topMatchScoringService?: TopMatchScoringService
+    @Optional() private readonly topMatchScoringService?: TopMatchScoringService,
+    @Optional() private readonly boxscoreSyncService?: BoxscoreSyncService
   ) {}
 
   get isRunning(): boolean {
@@ -87,6 +89,22 @@ export class ScraperSchedulerService {
           `${result.successfulLeagues}/${result.totalLeagues} leagues, ` +
           `${result.syncedMatches} matches updated.`
       );
+
+      if (this.boxscoreSyncService) {
+        try {
+          const boxscoreSummary =
+            await this.boxscoreSyncService.enqueueTrackedLeaguesBoxscoreSync();
+
+          this.logger.log(
+            `Enqueued boxscore refresh for ${boxscoreSummary.enqueuedCount}/${boxscoreSummary.trackedLeaguesCount} tracked leagues.`
+          );
+        } catch (boxscoreErr) {
+          this.logger.warn(
+            'Failed to enqueue tracked leagues boxscore sync after daily delta sync:',
+            boxscoreErr
+          );
+        }
+      }
     } catch (error) {
       this.logger.error('Scheduled daily delta sync failed:', error);
     } finally {

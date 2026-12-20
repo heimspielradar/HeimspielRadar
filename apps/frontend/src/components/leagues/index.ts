@@ -13,6 +13,18 @@ export {
 export { LeagueCharts, type LeagueChartsProps } from './LeagueCharts';
 
 export {
+  LeaguePlayersTab,
+  BoxscoreSyncBanner,
+  type LeaguePlayersTabProps,
+  type BoxscoreSyncBannerProps,
+} from './LeaguePlayersTab';
+
+export {
+  PlayerDetailDrawer,
+  type PlayerDetailDrawerProps,
+} from './PlayerDetailDrawer';
+
+export {
   LeagueScheduleTab,
   type LeagueScheduleTabProps,
 } from './LeagueScheduleTab';
@@ -24,7 +36,12 @@ export {
 
 export { TeamDetailView, type TeamDetailViewProps } from './TeamDetailView';
 
-export { TeamCharts, type TeamChartsProps } from './TeamCharts';
+export {
+  TeamCharts,
+  RosterScoringShareChart,
+  type TeamChartsProps,
+  type RosterScoringShareChartProps,
+} from './TeamCharts';
 
 export {
   getLeagueChartPalette,

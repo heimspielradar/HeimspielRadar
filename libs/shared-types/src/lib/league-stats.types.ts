@@ -140,3 +140,151 @@ export interface TeamDetailResponse {
   margins: TeamGameMargin[];
   matches: Match[];
 }
+
+export interface MatchQuarterScores {
+  homeQ1: number | null;
+  guestQ1: number | null;
+  homeQ2: number | null;
+  guestQ2: number | null;
+  homeQ3: number | null;
+  guestQ3: number | null;
+  homeQ4: number | null;
+  guestQ4: number | null;
+  homeOt1?: number | null;
+  guestOt1?: number | null;
+  homeOt2?: number | null;
+  guestOt2?: number | null;
+}
+
+export type BoxscoreSyncQueueStatus =
+  | 'idle'
+  | 'queued'
+  | 'running'
+  | 'complete'
+  | 'partial'
+  | 'error';
+
+export interface LeagueBoxscoreStatusResponse {
+  leagueId: number;
+  dbbLeagueId: number;
+  totalPlayedMatches: number;
+  cachedBoxscores: number;
+  missingBoxscores: number;
+  queueStatus: BoxscoreSyncQueueStatus;
+  activeRunId?: number | null;
+  lastSyncedAt?: string | null;
+}
+
+export type PlayerSortMetric =
+  | 'ppg'
+  | 'pts'
+  | 'effPg'
+  | 'threePg'
+  | 'threeMade'
+  | 'ftPct'
+  | 'foulsPg'
+  | 'rpg'
+  | 'apg'
+  | 'spg';
+
+export interface LeaguePlayersQuery {
+  q?: string;
+  teamId?: number;
+  minGames?: number;
+  sortBy?: PlayerSortMetric;
+  sortDir?: 'asc' | 'desc';
+}
+
+export interface PlayerSeasonStatsRow {
+  personId: number;
+  name: string;
+  jerseyNo?: string | null;
+  teamId: number;
+  teamName: string;
+  teamShortName: string;
+  isAnonymous?: boolean;
+  games: number;
+  pts: number;
+  ppg: number;
+  twoMade: number;
+  threeMade: number;
+  threePg: number;
+  ftMade: number;
+  ftAtt: number;
+  ftPct: number;
+  fouls: number;
+  foulsPg: number;
+  eff: number;
+  effPg: number;
+  mpg?: number;
+  rpg?: number;
+  apg?: number;
+  spg?: number;
+  bpg?: number;
+  tpg?: number;
+}
+
+export interface LeaguePlayersResponse {
+  leagueId: number;
+  hasFullScouting: boolean;
+  boxscoreStatus: LeagueBoxscoreStatusResponse;
+  players: PlayerSeasonStatsRow[];
+  anonymousCount: number;
+}
+
+export interface TeamRosterResponse {
+  leagueId: number;
+  teamId: number;
+  teamName: string;
+  hasFullScouting: boolean;
+  boxscoreStatus: LeagueBoxscoreStatusResponse;
+  players: PlayerSeasonStatsRow[];
+  anonymousSummary: PlayerSeasonStatsRow | null;
+}
+
+export interface PlayerPercentiles {
+  ppg: number;
+  threePg: number;
+  ftPct: number;
+  effPg: number;
+  foulDiscipline: number;
+  rpg?: number;
+  apg?: number;
+  spg?: number;
+}
+
+export interface PlayerGameLogEntry {
+  matchId: number;
+  matchDay: number;
+  kickoffDate: string | null;
+  opponentTeamId: number;
+  opponentName: string;
+  opponentShortName: string;
+  isHome: boolean;
+  teamScore: number | null;
+  oppScore: number | null;
+  pts: number;
+  twoMade: number;
+  threeMade: number;
+  ftMade: number;
+  ftAtt: number;
+  fouls: number;
+  eff: number;
+  reb?: number;
+  ast?: number;
+  stl?: number;
+  blk?: number;
+  to?: number;
+  min?: number;
+}
+
+export interface PlayerDetailResponse {
+  leagueId: number;
+  leagueName: string;
+  hasFullScouting: boolean;
+  player: PlayerSeasonStatsRow;
+  percentiles: PlayerPercentiles;
+  seasonHighPts: number;
+  doubleDigitGames: number;
+  gameLog: PlayerGameLogEntry[];
+}

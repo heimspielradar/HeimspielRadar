@@ -5,7 +5,7 @@ import {
   Logger,
   Optional,
 } from '@nestjs/common';
-import { and, desc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import {
   DeltaSyncResult,
   GERMAN_BASKETBALL_VERBAENDE,
@@ -1463,7 +1463,9 @@ export class ScraperService {
       );
     }
 
-    const currentFailures = await this.getFailures(options);
+    const currentFailures = (await this.getFailures(options)).filter(
+      (f) => f.entityType !== 'boxscore'
+    );
 
     const distinctLeagueIds = Array.from(
       new Set(currentFailures.map((f) => f.dbbLeagueId))
@@ -1897,7 +1899,12 @@ export class ScraperService {
     try {
       await this.db
         .delete(syncFailures)
-        .where(eq(syncFailures.dbbLeagueId, dbbLeagueId));
+        .where(
+          and(
+            eq(syncFailures.dbbLeagueId, dbbLeagueId),
+            inArray(syncFailures.entityType, ['league', 'match'])
+          )
+        );
     } catch (err) {
       this.logger.warn(`Failed to clear sync failures for league ${dbbLeagueId}:`, err);
     }
@@ -1959,7 +1966,12 @@ export class ScraperService {
       const [active] = await this.db
         .select()
         .from(syncRuns)
-        .where(eq(syncRuns.status, 'running'))
+        .where(
+          and(
+            eq(syncRuns.status, 'running'),
+            ne(syncRuns.syncType, 'boxscores')
+          )
+        )
         .orderBy(desc(syncRuns.startedAt))
         .limit(1);
 
