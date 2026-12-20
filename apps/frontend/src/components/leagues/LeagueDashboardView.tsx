@@ -12,8 +12,10 @@ import {
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useLeagueFavorites } from '@/lib/league-favorites-storage';
+import { getLeagueShareUrl } from '@/lib/share-utils';
 import { useLeagueDashboard } from '@/lib/use-league-stats';
 import { LeagueCharts } from './LeagueCharts';
 import { LeaguePlayersTab } from './LeaguePlayersTab';
@@ -40,7 +42,21 @@ export function LeagueDashboardView({
   const { dashboard, isLoading, isFallback } = useLeagueDashboard(leagueId);
 
   const [selectedPlayerId, setSelectedPlayerId] = React.useState<number | null>(
-    null,
+    () => {
+      if (typeof window === 'undefined') {
+        return null;
+      }
+
+      const raw = new URLSearchParams(window.location.search).get('player');
+
+      if (!raw) {
+        return null;
+      }
+
+      const parsed = Number.parseInt(raw, 10);
+
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    },
   );
 
   const { isFavorite, toggleFavorite, recordRecentLeague } =
@@ -52,7 +68,7 @@ export function LeagueDashboardView({
 
   const starred = isFavorite(leagueId);
 
-  const initialTab = React.useMemo(() => {
+  const [activeTab, setActiveTab] = React.useState<string>(() => {
     if (typeof window === 'undefined') {
       return 'standings';
     }
@@ -69,7 +85,48 @@ export function LeagueDashboardView({
     }
 
     return 'standings';
-  }, []);
+  });
+
+  // Sync active tab and open player drawer to URL query params for direct sharing
+  React.useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+
+    if (activeTab && activeTab !== 'standings') {
+      url.searchParams.set('tab', activeTab);
+    } else {
+      url.searchParams.delete('tab');
+    }
+
+    if (selectedPlayerId != null) {
+      url.searchParams.set('player', String(selectedPlayerId));
+    } else {
+      url.searchParams.delete('player');
+    }
+
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (next !== current) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, [activeTab, selectedPlayerId]);
+
+  const tabShareLabel = React.useMemo(() => {
+    switch (activeTab) {
+      case 'schedule':
+        return 'Spielplan';
+      case 'players':
+        return 'Spieler-Stats';
+      case 'stats':
+        return 'Team-Stats & H2H';
+      default:
+        return 'Tabelle & Charts';
+    }
+  }, [activeTab]);
 
   const handleSelectTeam = (teamId: number) => {
     navigate(`/leagues/${leagueId}/teams/${teamId}`);
@@ -89,7 +146,22 @@ export function LeagueDashboardView({
           label: 'Ligen',
           onClick: () => navigate('/leagues'),
         }}
-      />
+      >
+        <ShareViewButton
+          ariaLabel="Liga teilen"
+          copiedToastMessage="Link zur Liga in die Zwischenablage kopiert!"
+          getPayload={() => {
+            const leagueName = dashboard?.league.name ?? `Liga #${leagueId}`;
+            const url = getLeagueShareUrl(leagueId, activeTab);
+
+            return {
+              title: `${leagueName} – ${tabShareLabel} – HeimspielRadar`,
+              text: `🏀 ${leagueName} (${tabShareLabel}) auf HeimspielRadar`,
+              url,
+            };
+          }}
+        />
+      </AppHeader>
 
       <main className="flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
         <div className="mx-auto max-w-6xl space-y-5 pb-10">
@@ -226,7 +298,11 @@ export function LeagueDashboardView({
               </section>
 
               {/* 4 Main Tabs */}
-              <Tabs defaultValue={initialTab} className="w-full">
+              <Tabs
+                value={activeTab}
+                onValueChange={setActiveTab}
+                className="w-full"
+              >
                 <TabsList className="grid h-auto w-full grid-cols-4 gap-1 rounded-xl border border-border/70 bg-muted/60 p-1">
                   <TabsTrigger
                     value="standings"

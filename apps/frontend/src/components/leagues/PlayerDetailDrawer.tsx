@@ -23,7 +23,9 @@ import {
 } from 'recharts';
 import type { PlayerGameLogEntry } from '@sundayleague/shared-types';
 import { Badge } from '@/components/ui/badge';
+import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { useTheme } from '@/hooks';
+import { getPlayerShareUrl } from '@/lib/share-utils';
 import { usePlayerDetail } from '@/lib/use-league-stats';
 import {
   getLeagueChartPalette,
@@ -33,6 +35,7 @@ import {
 export interface PlayerDetailDrawerProps {
   leagueId: number;
   personId: number | null;
+  teamId?: number;
   onClose: () => void;
   onSelectTeam?: (teamId: number) => void;
   onSelectMatch?: (matchId: number) => void;
@@ -68,6 +71,7 @@ interface PercentileBarItem {
 export function PlayerDetailDrawer({
   leagueId,
   personId,
+  teamId,
   onClose,
   onSelectTeam,
   onSelectMatch,
@@ -256,15 +260,42 @@ export function PlayerDetailDrawer({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Spielerprofil schließen"
-            data-testid="player-detail-drawer-close"
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <ShareViewButton
+              testId="player-detail-share-button"
+              ariaLabel="Spielerprofil teilen"
+              copiedToastMessage="Link zum Spielerprofil in die Zwischenablage kopiert!"
+              getPayload={() => {
+                const playerName = detail?.player.name ?? `Spieler #${personId}`;
+
+                const teamPart = detail?.player.teamName
+                  ? ` (${detail.player.teamName})`
+                  : '';
+
+                const ppgPart = detail
+                  ? ` · ${detail.player.ppg.toFixed(1)} PPG`
+                  : '';
+
+                const url = getPlayerShareUrl(leagueId, personId, { teamId });
+
+                return {
+                  title: `${playerName}${teamPart} – HeimspielRadar`,
+                  text: `🏀 ${playerName}${teamPart}${ppgPart}${detail?.leagueName ? ` – ${detail.leagueName}` : ''}`,
+                  url,
+                };
+              }}
+            />
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Spielerprofil schließen"
+              data-testid="player-detail-drawer-close"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/70 bg-background text-muted-foreground transition hover:bg-muted hover:text-foreground cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         {/* Scrollable Content */}

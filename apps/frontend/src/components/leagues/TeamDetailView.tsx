@@ -15,11 +15,13 @@ import {
 import type { StandingsRow } from '@sundayleague/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
+import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import {
   compareMatchesChronologically,
   formatDisplayDate,
   formatKickoffTime,
 } from '@/lib/date-utils';
+import { getTeamShareUrl } from '@/lib/share-utils';
 import { useTeamDetail, useTeamRoster } from '@/lib/use-league-stats';
 import { BoxscoreSyncBanner } from './LeaguePlayersTab';
 import { PlayerDetailDrawer } from './PlayerDetailDrawer';
@@ -123,8 +125,44 @@ export function TeamDetailView({
   );
 
   const [selectedPlayerId, setSelectedPlayerId] = React.useState<number | null>(
-    null,
+    () => {
+      if (typeof window === 'undefined') {
+        return null;
+      }
+
+      const raw = new URLSearchParams(window.location.search).get('player');
+
+      if (!raw) {
+        return null;
+      }
+
+      const parsed = Number.parseInt(raw, 10);
+
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    },
   );
+
+  // Sync open player drawer to ?player= so direct player links work from team view
+  React.useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const url = new URL(window.location.href);
+
+    if (selectedPlayerId != null) {
+      url.searchParams.set('player', String(selectedPlayerId));
+    } else {
+      url.searchParams.delete('player');
+    }
+
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (next !== current) {
+      window.history.replaceState(window.history.state, '', next);
+    }
+  }, [selectedPlayerId]);
 
   const sortedMatches = React.useMemo(() => {
     if (!detail) {
@@ -156,7 +194,28 @@ export function TeamDetailView({
           label: detail?.league.name ? 'Zur Liga' : 'Liga',
           onClick: () => navigate(`/leagues/${leagueId}`),
         }}
-      />
+      >
+        <ShareViewButton
+          ariaLabel="Team-Profil teilen"
+          copiedToastMessage="Link zum Team in die Zwischenablage kopiert!"
+          getPayload={() => {
+            const teamName = detail?.team.name ?? `Team #${teamId}`;
+            const leagueName = detail?.league.name ?? `Liga #${leagueId}`;
+
+            const rankPart = detail?.standing
+              ? ` · Platz #${detail.standing.rank} (${detail.standing.wins}-${detail.standing.losses})`
+              : '';
+
+            const url = getTeamShareUrl(leagueId, teamId);
+
+            return {
+              title: `${teamName} (${leagueName}) – HeimspielRadar`,
+              text: `🏀 ${teamName} – ${leagueName}${rankPart}`,
+              url,
+            };
+          }}
+        />
+      </AppHeader>
 
       <main className="flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
         <div className="mx-auto max-w-6xl space-y-5 pb-10">
@@ -652,6 +711,7 @@ export function TeamDetailView({
 
       <PlayerDetailDrawer
         leagueId={leagueId}
+        teamId={teamId}
         personId={selectedPlayerId}
         onClose={() => setSelectedPlayerId(null)}
         onSelectTeam={(nextTeamId) => {

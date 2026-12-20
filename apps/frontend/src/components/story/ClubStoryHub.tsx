@@ -10,6 +10,7 @@ import {
 import type { Match, TeamSuggestion } from '@sundayleague/shared-types';
 import { TeamSearchInput } from '@/components/filters/shared/TeamSearchInput';
 import { Button } from '@/components/ui/button';
+import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { TopLoadingBar } from '@/components/ui/TopLoadingBar';
 import { formatDisplayDate, formatKickoffTime } from '@/lib/date-utils';
 import { getSampleMatches } from '@/lib/sample-matches';
@@ -181,7 +182,28 @@ export function ClubStoryHub({ onNavigateHome, onOpenNav }: ClubStoryHubProps) {
           label: 'Zum Heimspielradar',
           onClick: onNavigateHome,
         }}
-      />
+      >
+        <ShareViewButton
+          ariaLabel="Story-Hub teilen"
+          copiedToastMessage="Link zum Story-Hub in die Zwischenablage kopiert!"
+          getPayload={() => {
+            const url =
+              typeof window !== 'undefined'
+                ? window.location.href
+                : 'https://heimspielradar.de/story';
+
+            return {
+              title: selectedClub
+                ? `Matchday Storys für ${selectedClub} – HeimspielRadar`
+                : 'Matchday Storys – HeimspielRadar',
+              text: selectedClub
+                ? `🏀 Matchday Story Generator für ${selectedClub} auf HeimspielRadar`
+                : '🏀 Matchday Story Generator auf HeimspielRadar',
+              url,
+            };
+          }}
+        />
+      </AppHeader>
 
       {/* Hero / Header */}
       <section className="px-4 pt-8 pb-6 sm:px-8 max-w-5xl mx-auto w-full text-center sm:text-left">

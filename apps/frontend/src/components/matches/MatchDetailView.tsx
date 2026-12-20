@@ -155,7 +155,7 @@ export function MatchDetailView({
       return;
     }
 
-    const result = await shareMatch(match, {
+    await shareMatch(match, {
       onSuccess: (type) => {
         showToast(
           type === 'copied'
@@ -167,10 +167,6 @@ export function MatchDetailView({
         showToast('Teilen fehlgeschlagen');
       },
     });
-
-    if (result === 'copied') {
-      showToast('Link zum Spiel in die Zwischenablage kopiert!');
-    }
   };
 
   if (isLoading) {
@@ -254,6 +250,7 @@ export function MatchDetailView({
           variant="outline"
           size="sm"
           onClick={handleShare}
+          data-testid="share-view-button"
           className="h-8 gap-1.5 text-xs font-medium"
         >
           <Share2 className="h-3.5 w-3.5 text-primary" />

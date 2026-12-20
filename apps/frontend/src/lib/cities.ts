@@ -630,7 +630,17 @@ export async function fetchPhotonGeocode(
 
       let displayName = '';
 
-      if (postcode && rawCity) {
+      const isDistinctSubLocality =
+        Boolean(rawName) &&
+        !isPlzName &&
+        Boolean(rawCity) &&
+        rawName.toLowerCase() !== rawCity.toLowerCase();
+
+      if (isDistinctSubLocality) {
+        displayName = postcode
+          ? `${postcode} ${rawName} (${rawCity})`
+          : `${rawName} (${rawCity})`;
+      } else if (postcode && rawCity) {
         displayName = `${postcode} ${rawCity}`;
       } else if (rawCity) {
         displayName = rawCity;
@@ -643,7 +653,8 @@ export async function fetchPhotonGeocode(
       if (
         props.district &&
         props.district !== rawCity &&
-        props.district !== rawName
+        props.district !== rawName &&
+        !isDistinctSubLocality
       ) {
         displayName += ` (${props.district})`;
       }
