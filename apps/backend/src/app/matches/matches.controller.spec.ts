@@ -1,12 +1,14 @@
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match, MatchStatsResponse } from '@sundayleague/shared-types';
 import { MatchesController } from './matches.controller';
 import { MatchesService } from './matches.service';
+import { PlayerStatsService } from './player-stats.service';
 
 describe('MatchesController', () => {
   let controller: MatchesController;
   let findByIdMock: jest.Mock;
+  let getMatchStatsMock: jest.Mock;
 
   const mockMatch: Match = {
     id: 12345,
@@ -37,11 +39,16 @@ describe('MatchesController', () => {
 
   beforeEach(async () => {
     findByIdMock = jest.fn();
+    getMatchStatsMock = jest.fn();
 
     const matchesService = {
       findMatches: jest.fn().mockResolvedValue([mockMatch]),
       findById: findByIdMock,
       findTeamSuggestions: jest.fn().mockResolvedValue([]),
+    };
+
+    const playerStatsService = {
+      getMatchStats: getMatchStatsMock,
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -50,6 +57,10 @@ describe('MatchesController', () => {
         {
           provide: MatchesService,
           useValue: matchesService,
+        },
+        {
+          provide: PlayerStatsService,
+          useValue: playerStatsService,
         },
       ],
     }).compile();
@@ -74,6 +85,54 @@ describe('MatchesController', () => {
         NotFoundException
       );
       expect(findByIdMock).toHaveBeenCalledWith(99999);
+    });
+  });
+
+  describe('getMatchStats', () => {
+    it('delegates to PlayerStatsService.getMatchStats and returns MatchStatsResponse', async () => {
+      const mockStats: MatchStatsResponse = {
+        matchId: 12345,
+        leagueId: 99,
+        isFinished: true,
+        hasBoxscore: true,
+        hasFullScouting: false,
+        quarters: [],
+        teamComparison: [],
+        homeBoxscore: [],
+        guestBoxscore: [],
+        topPerformers: [],
+        preGamePreview: null,
+      };
+
+      getMatchStatsMock.mockResolvedValueOnce(mockStats);
+
+      const result = await controller.getMatchStats(12345);
+
+      expect(getMatchStatsMock).toHaveBeenCalledWith(12345);
+      expect(result).toEqual(mockStats);
+    });
+
+    it('throws ServiceUnavailableException when PlayerStatsService is not injected', async () => {
+      const moduleWithoutStats: TestingModule = await Test.createTestingModule({
+        controllers: [MatchesController],
+        providers: [
+          {
+            provide: MatchesService,
+            useValue: {
+              findMatches: jest.fn(),
+              findById: jest.fn(),
+              findTeamSuggestions: jest.fn(),
+            },
+          },
+        ],
+      }).compile();
+
+      const standaloneController =
+        moduleWithoutStats.get<MatchesController>(MatchesController);
+
+      await expect(standaloneController.getMatchStats(12345)).rejects.toThrow(
+        ServiceUnavailableException
+      );
     });
   });
 });

@@ -1,5 +1,8 @@
 import { renderToString } from 'react-dom/server';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match, MatchStatsResponse } from '@sundayleague/shared-types';
+import { MatchPreGamePreview } from './MatchPreGamePreview';
+import { MatchQuickActions } from './MatchQuickActions';
+import { MatchStatsSection } from './MatchStatsSection';
 import { MatchTile } from './MatchTile';
 import { TopMatchBadge } from './TopMatchBadge';
 import {
@@ -259,6 +262,261 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
       expect(badgeHtml).toContain('data-testid="featured-match-badge"');
       expect(badgeHtml).toContain('Topspiel');
       expect(badgeHtml).toContain('text-[10px]');
+    });
+  });
+
+  describe('Internal League & Boxscore Deep-Linking', () => {
+    const finishedMatch: Match = {
+      ...sampleMatch,
+      id: 109,
+      result: '78:72',
+    };
+
+    it('renders clickable league badge in MatchTile card and row variants', () => {
+      const cardHtml = renderToString(<MatchTile match={sampleMatch} variant="card" />);
+      const rowHtml = renderToString(<MatchTile match={sampleMatch} variant="row" />);
+
+      expect(cardHtml).toContain('data-testid="match-tile-league-badge"');
+      expect(cardHtml).toContain('cursor-pointer');
+      expect(rowHtml).toContain('data-testid="match-tile-league-badge"');
+      expect(rowHtml).toContain('cursor-pointer');
+    });
+
+    it('renders internal standings button and internal boxscore button for finished matches', () => {
+      const finishedHtml = renderToString(<MatchQuickActions match={finishedMatch} />);
+      const upcomingHtml = renderToString(<MatchQuickActions match={sampleMatch} />);
+
+      // Standings action is an internal button with updated label
+      expect(finishedHtml).toContain('<button');
+      expect(finishedHtml).toContain('data-action="standings"');
+      expect(finishedHtml).toContain('Ligatabelle &amp; Stats öffnen');
+      expect(upcomingHtml).toContain('data-action="standings"');
+      expect(upcomingHtml).toContain('Ligatabelle &amp; Stats öffnen');
+
+      // Boxscore action is internal button for finished match and external link for upcoming match
+      expect(finishedHtml).toContain('Boxscore &amp; Spielstatistiken öffnen');
+      expect(upcomingHtml).toContain('https://www.basketball-bund.net/static/#/spiel/101/boxscore');
+    });
+  });
+
+  describe('MatchStatsSection & MatchPreGamePreview', () => {
+    const finishedMatch: Match = {
+      ...sampleMatch,
+      id: 201,
+      result: '56:55',
+    };
+
+    const sampleFinishedStats: MatchStatsResponse = {
+      matchId: 201,
+      leagueId: 1,
+      isFinished: true,
+      hasBoxscore: true,
+      hasFullScouting: false,
+      quarters: [
+        { label: 'Q1', homePts: 14, guestPts: 19, homeCum: 14, guestCum: 19, leadDiff: -5 },
+        { label: 'Q2', homePts: 9, guestPts: 11, homeCum: 23, guestCum: 30, leadDiff: -7 },
+        { label: 'Q3', homePts: 18, guestPts: 8, homeCum: 41, guestCum: 38, leadDiff: 3 },
+        { label: 'Q4', homePts: 15, guestPts: 17, homeCum: 56, guestCum: 55, leadDiff: 1 },
+      ],
+      teamComparison: [
+        { key: 'twoMade', label: '2er', home: 18, guest: 17 },
+        { key: 'threeMade', label: '3er', home: 4, guest: 5 },
+        { key: 'ftMade', label: 'FW', home: 8, guest: 6 },
+        { key: 'ftPct', label: 'FW%', home: 72.7, guest: 60.0, unit: '%' },
+        { key: 'fouls', label: 'Fouls', home: 14, guest: 18, lowerIsBetter: true },
+        { key: 'eff', label: 'EFF', home: 64, guest: 58 },
+      ],
+      homeBoxscore: [
+        {
+          personId: 90101,
+          name: 'Lukas Schneider',
+          jerseyNo: '7',
+          teamId: 10,
+          isHome: true,
+          isAnonymous: false,
+          pts: 21,
+          twoMade: 5,
+          threeMade: 3,
+          ftMade: 2,
+          ftAtt: 3,
+          ftPct: 66.7,
+          fouls: 2,
+          eff: 22,
+        },
+        {
+          personId: -1,
+          name: 'Anonymer Spieler',
+          jerseyNo: '19',
+          teamId: 10,
+          isHome: true,
+          isAnonymous: true,
+          pts: 6,
+          twoMade: 3,
+          threeMade: 0,
+          ftMade: 0,
+          ftAtt: 0,
+          ftPct: 0,
+          fouls: 1,
+          eff: 5,
+        },
+      ],
+      guestBoxscore: [
+        {
+          personId: 90201,
+          name: 'Maximilian Koch',
+          jerseyNo: '9',
+          teamId: 11,
+          isHome: false,
+          isAnonymous: false,
+          pts: 19,
+          twoMade: 5,
+          threeMade: 2,
+          ftMade: 3,
+          ftAtt: 4,
+          ftPct: 75.0,
+          fouls: 2,
+          eff: 20,
+        },
+      ],
+      topPerformers: [
+        {
+          personId: 90101,
+          name: 'Lukas Schneider',
+          jerseyNo: '7',
+          teamId: 10,
+          isHome: true,
+          isAnonymous: false,
+          pts: 21,
+          twoMade: 5,
+          threeMade: 3,
+          ftMade: 2,
+          ftAtt: 3,
+          ftPct: 66.7,
+          fouls: 2,
+          eff: 22,
+        },
+      ],
+      preGamePreview: null,
+    };
+
+    const sampleUpcomingStats: MatchStatsResponse = {
+      matchId: 101,
+      leagueId: 1,
+      isFinished: false,
+      hasBoxscore: false,
+      hasFullScouting: false,
+      quarters: [],
+      teamComparison: [],
+      homeBoxscore: [],
+      guestBoxscore: [],
+      topPerformers: [],
+      preGamePreview: {
+        home: {
+          teamId: 10,
+          teamName: 'MTV Stuttgart 1843',
+          shortName: 'MTV',
+          rank: 1,
+          games: 10,
+          wins: 9,
+          losses: 1,
+          winRatePct: 90,
+          ppg: 83.4,
+          oppg: 66.2,
+          diff: 172,
+          form: ['W', 'W', 'W', 'L', 'W'],
+        },
+        guest: {
+          teamId: 11,
+          teamName: 'SV Möhringen',
+          shortName: 'SVM',
+          rank: 3,
+          games: 10,
+          wins: 7,
+          losses: 3,
+          winRatePct: 70,
+          ppg: 76.5,
+          oppg: 71.0,
+          diff: 55,
+          form: ['W', 'L', 'W', 'W', 'L'],
+        },
+        h2hMeetings: [
+          {
+            matchId: 55,
+            matchDay: 2,
+            kickoffDate: '2026-01-18',
+            homeTeamId: 11,
+            homeTeamName: 'SV Möhringen',
+            homeTeamShortName: 'SVM',
+            guestTeamId: 10,
+            guestTeamName: 'MTV Stuttgart 1843',
+            guestTeamShortName: 'MTV',
+            result: '71:76',
+            winnerTeamId: 10,
+          },
+        ],
+      },
+    };
+
+    it('renders MatchStatsSection with quarters, team comparison, top performers and anonymous player row', () => {
+      const html = renderToString(
+        <MatchStatsSection
+          match={finishedMatch}
+          stats={sampleFinishedStats}
+          isLoading={false}
+          onSelectPlayer={jest.fn()}
+        />,
+      );
+
+      expect(html).toContain('id="boxscore"');
+      expect(html).toContain('data-testid="match-stats-section"');
+      expect(html).toContain('data-testid="match-quarter-chart"');
+      expect(html).toContain('data-testid="match-team-comparison"');
+      expect(html).toContain('data-testid="match-top-performers"');
+      expect(html).toContain('data-testid="match-boxscore-table"');
+      expect(html).toContain('Lukas Schneider');
+      expect(html).toContain('Anonymer Spieler');
+      expect(html).toContain('data-testid="boxscore-row-anonymous"');
+    });
+
+    it('renders muted empty state when no boxscore or quarters exist', () => {
+      const emptyStats: MatchStatsResponse = {
+        ...sampleFinishedStats,
+        hasBoxscore: false,
+        quarters: [],
+        teamComparison: [],
+        homeBoxscore: [],
+        guestBoxscore: [],
+        topPerformers: [],
+      };
+
+      const html = renderToString(
+        <MatchStatsSection
+          match={finishedMatch}
+          stats={emptyStats}
+          isLoading={false}
+          onSelectPlayer={jest.fn()}
+        />,
+      );
+
+      expect(html).toContain('Noch kein digitaler Boxscore verfügbar');
+    });
+
+    it('renders MatchPreGamePreview with ranks, form, KPIs, H2H meetings and league CTA', () => {
+      const html = renderToString(
+        <MatchPreGamePreview
+          match={sampleMatch}
+          stats={sampleUpcomingStats}
+          isLoading={false}
+          onNavigate={jest.fn()}
+        />,
+      );
+
+      expect(html).toContain('data-testid="match-pregame-preview"');
+      expect(html).toContain('#1');
+      expect(html).toContain('#3');
+      expect(html).toContain('83.4');
+      expect(html).toContain('71:76');
+      expect(html).toContain('Liga &amp; Tabelle öffnen');
     });
   });
 });

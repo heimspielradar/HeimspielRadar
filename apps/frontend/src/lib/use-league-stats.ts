@@ -12,6 +12,13 @@ import {
   type LeaguesQuery,
   type LeagueSummary,
   type Match,
+  type MatchBoxscorePlayerRow,
+  type MatchH2HMeetingSummary,
+  type MatchPreGamePreview,
+  type MatchQuarterBreakdownPoint,
+  type MatchStatsResponse,
+  type MatchTeamComparisonRow,
+  type MatchTeamPreviewInfo,
   type PlayerDetailResponse,
   type PlayerGameLogEntry,
   type PlayerPercentiles,
@@ -1812,6 +1819,506 @@ export function usePlayerDetail(
 
   return {
     detail,
+    isLoading,
+    error,
+    isFallback,
+  };
+}
+
+function buildSampleQuarters(
+  parsedScore: [number, number] | null,
+): MatchQuarterBreakdownPoint[] {
+  let rawQuarters: Array<{ label: string; homePts: number; guestPts: number }>;
+
+  if (parsedScore && parsedScore[0] >= 40 && parsedScore[1] >= 40) {
+    const [homeTotal, guestTotal] = parsedScore;
+
+    if (homeTotal === 56 && guestTotal === 55) {
+      rawQuarters = [
+        { label: 'Q1', homePts: 14, guestPts: 19 },
+        { label: 'Q2', homePts: 9, guestPts: 11 },
+        { label: 'Q3', homePts: 18, guestPts: 8 },
+        { label: 'Q4', homePts: 15, guestPts: 17 },
+      ];
+    } else {
+      const h1 = Math.round(homeTotal * 0.24);
+      const h2 = Math.round(homeTotal * 0.2);
+      const h3 = Math.round(homeTotal * 0.31);
+      const h4 = Math.max(4, homeTotal - h1 - h2 - h3);
+
+      const g1 = Math.round(guestTotal * 0.31);
+      const g2 = Math.round(guestTotal * 0.24);
+      const g3 = Math.round(guestTotal * 0.17);
+      const g4 = Math.max(4, guestTotal - g1 - g2 - g3);
+
+      rawQuarters = [
+        { label: 'Q1', homePts: h1, guestPts: g1 },
+        { label: 'Q2', homePts: h2, guestPts: g2 },
+        { label: 'Q3', homePts: h3, guestPts: g3 },
+        { label: 'Q4', homePts: h4, guestPts: g4 },
+      ];
+    }
+  } else {
+    rawQuarters = [
+      { label: 'Q1', homePts: 14, guestPts: 19 },
+      { label: 'Q2', homePts: 9, guestPts: 11 },
+      { label: 'Q3', homePts: 18, guestPts: 8 },
+      { label: 'Q4', homePts: 15, guestPts: 17 },
+    ];
+  }
+
+  let homeCum = 0;
+  let guestCum = 0;
+  const points: MatchQuarterBreakdownPoint[] = [];
+
+  for (const q of rawQuarters) {
+    homeCum += q.homePts;
+    guestCum += q.guestPts;
+
+    points.push({
+      label: q.label,
+      homePts: q.homePts,
+      guestPts: q.guestPts,
+      homeCum,
+      guestCum,
+      leadDiff: homeCum - guestCum,
+    });
+  }
+
+  return points;
+}
+
+function buildSampleBoxscoreTeam(
+  teamId: number,
+  isHome: boolean,
+  targetTotal: number,
+): MatchBoxscorePlayerRow[] {
+  const seeds = isHome
+    ? [
+        {
+          personId: 90101,
+          name: 'Lukas Schneider',
+          jerseyNo: '7',
+          isAnonymous: false,
+          twoMade: 5,
+          threeMade: 3,
+          ftMade: 4,
+          ftAtt: 5,
+          fouls: 2,
+          eff: 22,
+        },
+        {
+          personId: 90102,
+          name: 'Jonas Weber',
+          jerseyNo: '11',
+          isAnonymous: false,
+          twoMade: 4,
+          threeMade: 2,
+          ftMade: 3,
+          ftAtt: 4,
+          fouls: 3,
+          eff: 17,
+        },
+        {
+          personId: 90103,
+          name: 'Tim Becker',
+          jerseyNo: '14',
+          isAnonymous: false,
+          twoMade: 5,
+          threeMade: 0,
+          ftMade: 2,
+          ftAtt: 4,
+          fouls: 3,
+          eff: 13,
+        },
+        {
+          personId: 90104,
+          name: 'Niklas Hofmann',
+          jerseyNo: '4',
+          isAnonymous: false,
+          twoMade: 2,
+          threeMade: 1,
+          ftMade: 1,
+          ftAtt: 2,
+          fouls: 2,
+          eff: 8,
+        },
+        {
+          personId: -1,
+          name: 'Anonymer Spieler',
+          jerseyNo: '19',
+          isAnonymous: true,
+          twoMade: 2,
+          threeMade: 0,
+          ftMade: 2,
+          ftAtt: 2,
+          fouls: 1,
+          eff: 6,
+        },
+      ]
+    : [
+        {
+          personId: 90201,
+          name: 'Maximilian Koch',
+          jerseyNo: '9',
+          isAnonymous: false,
+          twoMade: 5,
+          threeMade: 2,
+          ftMade: 3,
+          ftAtt: 4,
+          fouls: 2,
+          eff: 20,
+        },
+        {
+          personId: 90202,
+          name: 'Felix Richter',
+          jerseyNo: '13',
+          isAnonymous: false,
+          twoMade: 4,
+          threeMade: 2,
+          ftMade: 2,
+          ftAtt: 3,
+          fouls: 3,
+          eff: 15,
+        },
+        {
+          personId: 90203,
+          name: 'David Bauer',
+          jerseyNo: '22',
+          isAnonymous: false,
+          twoMade: 4,
+          threeMade: 0,
+          ftMade: 3,
+          ftAtt: 5,
+          fouls: 4,
+          eff: 11,
+        },
+        {
+          personId: 90301,
+          name: 'Philipp Wagner',
+          jerseyNo: '5',
+          isAnonymous: false,
+          twoMade: 2,
+          threeMade: 1,
+          ftMade: 1,
+          ftAtt: 2,
+          fouls: 2,
+          eff: 7,
+        },
+        {
+          personId: -2,
+          name: 'Anonymer Spieler',
+          jerseyNo: '18',
+          isAnonymous: true,
+          twoMade: 2,
+          threeMade: 0,
+          ftMade: 0,
+          ftAtt: 2,
+          fouls: 3,
+          eff: 3,
+        },
+      ];
+
+  const rows: MatchBoxscorePlayerRow[] = seeds.map((s) => {
+    const pts = s.twoMade * 2 + s.threeMade * 3 + s.ftMade;
+    const ftPct = s.ftAtt > 0 ? Number(((s.ftMade / s.ftAtt) * 100).toFixed(1)) : 0;
+
+    return {
+      personId: s.personId,
+      name: s.name,
+      jerseyNo: s.jerseyNo,
+      teamId,
+      isHome,
+      isAnonymous: s.isAnonymous,
+      pts,
+      twoMade: s.twoMade,
+      threeMade: s.threeMade,
+      ftMade: s.ftMade,
+      ftAtt: s.ftAtt,
+      ftPct,
+      fouls: s.fouls,
+      eff: s.eff,
+    };
+  });
+
+  const currentTotal = rows.reduce((sum, r) => sum + r.pts, 0);
+  const delta = targetTotal - currentTotal;
+
+  if (delta > 0 && rows.length > 0) {
+    const extraTwos = Math.floor(delta / 2);
+    const extraFt = delta % 2;
+    const lead = rows[0];
+
+    lead.twoMade += extraTwos;
+    lead.ftMade += extraFt;
+    lead.ftAtt += extraFt;
+    lead.pts += delta;
+    lead.eff += delta;
+    lead.ftPct =
+      lead.ftAtt > 0 ? Number(((lead.ftMade / lead.ftAtt) * 100).toFixed(1)) : 0;
+  }
+
+  rows.sort((a, b) => (b.pts !== a.pts ? b.pts - a.pts : b.eff - a.eff));
+
+  return rows;
+}
+
+function buildTeamPreviewInfo(
+  team: { id: number; name: string; shortName?: string | null },
+  standing: StandingsRow | undefined,
+  fallbackRank: number,
+  fallbackWins: number,
+  fallbackLosses: number,
+): MatchTeamPreviewInfo {
+  const games = standing ? standing.games : fallbackWins + fallbackLosses;
+  const wins = standing ? standing.wins : fallbackWins;
+  const losses = standing ? standing.losses : fallbackLosses;
+  const winRatePct = games > 0 ? Number(((wins / games) * 100).toFixed(1)) : 0;
+
+  return {
+    teamId: team.id,
+    teamName: team.name,
+    shortName: team.shortName ?? standing?.shortName ?? team.name.slice(0, 8),
+    rank: standing?.rank ?? fallbackRank,
+    games,
+    wins,
+    losses,
+    winRatePct,
+    ppg: standing?.ppg ?? (fallbackRank === 1 ? 81.4 : 74.2),
+    oppg: standing?.oppg ?? (fallbackRank === 1 ? 68.1 : 71.9),
+    diff: standing?.diff ?? (fallbackRank === 1 ? 133 : 23),
+    form:
+      standing?.form ??
+      (fallbackRank === 1
+        ? ['W', 'W', 'W', 'L', 'W']
+        : ['W', 'L', 'W', 'W', 'L']),
+  };
+}
+
+function buildSampleMatchStats(
+  matchId: number,
+  match?: Match | null,
+): MatchStatsResponse {
+  const resolvedMatch =
+    match ?? getSampleMatches().find((m) => m.id === matchId) ?? null;
+
+  const leagueId = resolvedMatch?.leagueId ?? 1;
+
+  const isFinished = Boolean(
+    resolvedMatch?.result && resolvedMatch.result.trim().length > 0,
+  );
+
+  const homeTeam = resolvedMatch?.homeTeam ?? {
+    id: 11,
+    name: 'MTV Stuttgart 1843 1',
+    shortName: 'MTV 1',
+  };
+
+  const guestTeam = resolvedMatch?.guestTeam ?? {
+    id: 12,
+    name: 'BBC Stuttgart 1',
+    shortName: 'BBC 1',
+  };
+
+  if (isFinished) {
+    const parsedScore = parseScore(resolvedMatch?.result);
+    const quarters = buildSampleQuarters(parsedScore);
+    const finalPoint = quarters[quarters.length - 1];
+    const homeTarget = finalPoint?.homeCum ?? 56;
+    const guestTarget = finalPoint?.guestCum ?? 55;
+
+    const homeBoxscore = buildSampleBoxscoreTeam(homeTeam.id, true, homeTarget);
+    const guestBoxscore = buildSampleBoxscoreTeam(guestTeam.id, false, guestTarget);
+
+    const sumTeam = (rows: MatchBoxscorePlayerRow[]) => {
+      const twoMade = rows.reduce((s, r) => s + r.twoMade, 0);
+      const threeMade = rows.reduce((s, r) => s + r.threeMade, 0);
+      const ftMade = rows.reduce((s, r) => s + r.ftMade, 0);
+      const ftAtt = rows.reduce((s, r) => s + r.ftAtt, 0);
+      const fouls = rows.reduce((s, r) => s + r.fouls, 0);
+      const eff = rows.reduce((s, r) => s + r.eff, 0);
+
+      return {
+        twoMade,
+        threeMade,
+        ftMade,
+        ftPct: ftAtt > 0 ? Number(((ftMade / ftAtt) * 100).toFixed(1)) : 0,
+        fouls,
+        eff,
+      };
+    };
+
+    const hTot = sumTeam(homeBoxscore);
+    const gTot = sumTeam(guestBoxscore);
+
+    const teamComparison: MatchTeamComparisonRow[] = [
+      { key: 'twoMade', label: '2er', home: hTot.twoMade, guest: gTot.twoMade },
+      {
+        key: 'threeMade',
+        label: '3er',
+        home: hTot.threeMade,
+        guest: gTot.threeMade,
+      },
+      { key: 'ftMade', label: 'FW', home: hTot.ftMade, guest: gTot.ftMade },
+      {
+        key: 'ftPct',
+        label: 'FW%',
+        home: hTot.ftPct,
+        guest: gTot.ftPct,
+        unit: '%',
+      },
+      {
+        key: 'fouls',
+        label: 'Fouls',
+        home: hTot.fouls,
+        guest: gTot.fouls,
+        lowerIsBetter: true,
+      },
+      { key: 'eff', label: 'EFF', home: hTot.eff, guest: gTot.eff },
+    ];
+
+    const topPerformers = [...homeBoxscore, ...guestBoxscore]
+      .sort((a, b) => (b.pts !== a.pts ? b.pts - a.pts : b.eff - a.eff))
+      .slice(0, 6);
+
+    return {
+      matchId,
+      leagueId,
+      isFinished: true,
+      hasBoxscore: true,
+      hasFullScouting: false,
+      quarters,
+      teamComparison,
+      homeBoxscore,
+      guestBoxscore,
+      topPerformers,
+      preGamePreview: null,
+    };
+  }
+
+  const dashboard = buildSampleDashboard(leagueId);
+
+  const homeStanding = dashboard.standings.overall.find(
+    (row) => row.teamId === homeTeam.id,
+  );
+
+  const guestStanding = dashboard.standings.overall.find(
+    (row) => row.teamId === guestTeam.id,
+  );
+
+  const homeInfo = buildTeamPreviewInfo(homeTeam, homeStanding, 1, 9, 1);
+  const guestInfo = buildTeamPreviewInfo(guestTeam, guestStanding, 3, 7, 3);
+
+  const h2hMeetings: MatchH2HMeetingSummary[] = [
+    {
+      matchId: Math.max(1, matchId - 10),
+      matchDay: Math.max(1, (resolvedMatch?.matchDay ?? 5) - 3),
+      kickoffDate: '2026-01-18',
+      homeTeamId: guestInfo.teamId,
+      homeTeamName: guestInfo.teamName,
+      homeTeamShortName: guestInfo.shortName,
+      guestTeamId: homeInfo.teamId,
+      guestTeamName: homeInfo.teamName,
+      guestTeamShortName: homeInfo.shortName,
+      result: '71:76',
+      winnerTeamId: homeInfo.teamId,
+    },
+  ];
+
+  const preGamePreview: MatchPreGamePreview = {
+    home: homeInfo,
+    guest: guestInfo,
+    h2hMeetings,
+  };
+
+  return {
+    matchId,
+    leagueId,
+    isFinished: false,
+    hasBoxscore: false,
+    hasFullScouting: false,
+    quarters: [],
+    teamComparison: [],
+    homeBoxscore: [],
+    guestBoxscore: [],
+    topPerformers: [],
+    preGamePreview,
+  };
+}
+
+export interface UseMatchStatsResult {
+  stats: MatchStatsResponse | null;
+  isLoading: boolean;
+  error: string | null;
+  isFallback: boolean;
+}
+
+export function useMatchStats(
+  matchId: number,
+  match?: Match | null,
+): UseMatchStatsResult {
+  const [apiStats, setApiStats] = React.useState<MatchStatsResponse | null>(null);
+  const [isLoading, setIsLoading] = React.useState<boolean>(true);
+  const [error, setError] = React.useState<string | null>(null);
+  const [isFallback, setIsFallback] = React.useState<boolean>(false);
+
+  React.useEffect(() => {
+    const abortController = new AbortController();
+    setIsLoading(true);
+    setError(null);
+    setApiStats(null);
+    setIsFallback(false);
+
+    const fetchMatchStats = async () => {
+      try {
+        const res = await fetch(`/api/matches/${matchId}/stats`, {
+          signal: abortController.signal,
+        });
+
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+
+        // SAFETY: /api/matches/:matchId/stats returns MatchStatsResponse per NestJS contract
+        const json = (await res.json()) as MatchStatsResponse;
+
+        if (!abortController.signal.aborted) {
+          setApiStats(json);
+          setIsFallback(false);
+          setIsLoading(false);
+        }
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          return;
+        }
+
+        setApiStats(null);
+        setIsFallback(true);
+        setIsLoading(false);
+
+        if (err instanceof Error) {
+          setError(err.message);
+        }
+      }
+    };
+
+    void fetchMatchStats();
+
+    return () => {
+      abortController.abort();
+    };
+  }, [matchId]);
+
+  const fallbackStats = React.useMemo(() => {
+    if (!isFallback) {
+      return null;
+    }
+
+    return buildSampleMatchStats(matchId, match);
+  }, [isFallback, matchId, match]);
+
+  return {
+    stats: isFallback ? fallbackStats : apiStats,
     isLoading,
     error,
     isFallback,

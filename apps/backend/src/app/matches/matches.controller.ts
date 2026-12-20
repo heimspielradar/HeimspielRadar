@@ -2,12 +2,16 @@ import {
   Controller,
   Get,
   NotFoundException,
+  Optional,
   Param,
   ParseIntPipe,
   Query,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { MatchStatsResponse } from '@sundayleague/shared-types';
 import { MatchesService } from './matches.service';
+import { PlayerStatsService } from './player-stats.service';
 
 function parseStringArrayParam(value?: string | string[]): string[] | undefined {
   if (!value) {
@@ -40,7 +44,10 @@ function parseNumberArrayParam(value?: string | string[]): number[] | undefined 
 
 @Controller('matches')
 export class MatchesController {
-  constructor(private readonly matchesService: MatchesService) {}
+  constructor(
+    private readonly matchesService: MatchesService,
+    @Optional() private readonly playerStatsService?: PlayerStatsService
+  ) {}
 
   @Get()
   async getMatches(
@@ -80,6 +87,19 @@ export class MatchesController {
   @Get('teams')
   async getTeams(@Query('q') query?: string) {
     return this.matchesService.findTeamSuggestions(query ?? '');
+  }
+
+  @Get(':id/stats')
+  async getMatchStats(
+    @Param('id', ParseIntPipe) id: number
+  ): Promise<MatchStatsResponse> {
+    if (!this.playerStatsService) {
+      throw new ServiceUnavailableException(
+        'PlayerStatsService is not available'
+      );
+    }
+
+    return this.playerStatsService.getMatchStats(id);
   }
 
   @Get(':id')

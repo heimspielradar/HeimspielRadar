@@ -422,6 +422,173 @@ const MOCK_PLAYER_DETAIL = {
   ],
 };
 
+const MOCK_FINISHED_MATCH_STATS = {
+  matchId: 2915152,
+  leagueId: 1,
+  isFinished: true,
+  hasBoxscore: true,
+  hasFullScouting: false,
+  quarters: [
+    { label: 'Q1', homePts: 14, guestPts: 19, homeCum: 14, guestCum: 19, leadDiff: -5 },
+    { label: 'Q2', homePts: 9, guestPts: 11, homeCum: 23, guestCum: 30, leadDiff: -7 },
+    { label: 'Q3', homePts: 18, guestPts: 8, homeCum: 41, guestCum: 38, leadDiff: 3 },
+    { label: 'Q4', homePts: 15, guestPts: 17, homeCum: 56, guestCum: 55, leadDiff: 1 },
+  ],
+  teamComparison: [
+    { key: 'two', label: '2-Punkte Treffer', home: 19, guest: 17 },
+    { key: 'three', label: '3-Punkte Treffer', home: 3, guest: 4 },
+    { key: 'ft', label: 'Freiwürfe getroffen', home: 9, guest: 9 },
+    { key: 'ftPct', label: 'Freiwurfquote', home: 52.9, guest: 64.3, unit: '%' },
+    { key: 'fouls', label: 'Team-Fouls', home: 18, guest: 16, lowerIsBetter: true },
+    { key: 'eff', label: 'Team-Effektivität', home: 68, guest: 63 },
+  ],
+  homeBoxscore: [
+    {
+      personId: 830578,
+      name: 'Katara Lischka',
+      jerseyNo: '7',
+      teamId: 102,
+      isHome: true,
+      isAnonymous: false,
+      pts: 21,
+      twoMade: 8,
+      threeMade: 1,
+      ftMade: 2,
+      ftAtt: 4,
+      ftPct: 50.0,
+      fouls: 2,
+      eff: 28,
+    },
+    {
+      personId: 0,
+      name: 'Anonymer Spieler',
+      jerseyNo: '**',
+      teamId: 102,
+      isHome: true,
+      isAnonymous: true,
+      pts: 4,
+      twoMade: 2,
+      threeMade: 0,
+      ftMade: 0,
+      ftAtt: 0,
+      ftPct: 0,
+      fouls: 2,
+      eff: 6,
+    },
+  ],
+  guestBoxscore: [
+    {
+      personId: 999009,
+      name: 'Fritzi Flora Raubach',
+      jerseyNo: '10',
+      teamId: 103,
+      isHome: false,
+      isAnonymous: false,
+      pts: 16,
+      twoMade: 6,
+      threeMade: 1,
+      ftMade: 1,
+      ftAtt: 2,
+      ftPct: 50.0,
+      fouls: 2,
+      eff: 22,
+    },
+  ],
+  topPerformers: [
+    {
+      personId: 830578,
+      name: 'Katara Lischka',
+      jerseyNo: '7',
+      teamId: 102,
+      isHome: true,
+      isAnonymous: false,
+      pts: 21,
+      twoMade: 8,
+      threeMade: 1,
+      ftMade: 2,
+      ftAtt: 4,
+      ftPct: 50.0,
+      fouls: 2,
+      eff: 28,
+    },
+    {
+      personId: 999009,
+      name: 'Fritzi Flora Raubach',
+      jerseyNo: '10',
+      teamId: 103,
+      isHome: false,
+      isAnonymous: false,
+      pts: 16,
+      twoMade: 6,
+      threeMade: 1,
+      ftMade: 1,
+      ftAtt: 2,
+      ftPct: 50.0,
+      fouls: 2,
+      eff: 22,
+    },
+  ],
+  preGamePreview: null,
+};
+
+const MOCK_UPCOMING_MATCH_STATS = {
+  matchId: 2915201,
+  leagueId: 1,
+  isFinished: false,
+  hasBoxscore: false,
+  hasFullScouting: false,
+  quarters: [],
+  teamComparison: [],
+  homeBoxscore: [],
+  guestBoxscore: [],
+  topPerformers: [],
+  preGamePreview: {
+    home: {
+      teamId: 103,
+      teamName: 'TS Durlach',
+      shortName: 'Dur',
+      rank: 3,
+      games: 11,
+      wins: 6,
+      losses: 5,
+      winRatePct: 55,
+      ppg: 55.8,
+      oppg: 53.1,
+      diff: 30,
+      form: ['L', 'W', 'L', 'W', 'W'],
+    },
+    guest: {
+      teamId: 102,
+      teamName: 'MTV Stuttgart 2',
+      shortName: 'MTVS2',
+      rank: 2,
+      games: 11,
+      wins: 8,
+      losses: 3,
+      winRatePct: 73,
+      ppg: 63.4,
+      oppg: 51.5,
+      diff: 130,
+      form: ['W', 'L', 'W', 'W', 'W'],
+    },
+    h2hMeetings: [
+      {
+        matchId: 2915152,
+        matchDay: 2,
+        kickoffDate: '2026-09-19',
+        homeTeamId: 102,
+        homeTeamName: 'MTV Stuttgart 2',
+        homeTeamShortName: 'MTVS2',
+        guestTeamId: 103,
+        guestTeamName: 'TS Durlach',
+        guestTeamShortName: 'Dur',
+        result: '56:55',
+        winnerTeamId: 102,
+      },
+    ],
+  },
+};
+
 test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () => {
   test.beforeEach(async ({ page }) => {
     await page.route('**/api/health', async (route) => {
@@ -488,7 +655,39 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
       });
     });
 
-    await page.route(/\/api\/matches.*/, async (route) => {
+    await page.route('**/api/matches/2915152/stats', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_FINISHED_MATCH_STATS),
+      });
+    });
+
+    await page.route('**/api/matches/2915201/stats', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_UPCOMING_MATCH_STATS),
+      });
+    });
+
+    await page.route('**/api/matches/2915152', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_DASHBOARD.matches[0]),
+      });
+    });
+
+    await page.route('**/api/matches/2915201', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(MOCK_DASHBOARD.matches[1]),
+      });
+    });
+
+    await page.route(/\/api\/matches(\?.*)?$/, async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -551,5 +750,31 @@ test.describe('Ligen & Stats Hub, League Dashboard & Team Detail (Phase 1)', () 
     await expect(page).toHaveURL(/\/leagues\/1\/teams\/102$/);
     await expect(page.getByRole('heading', { name: 'MTV Stuttgart 2' })).toBeVisible();
     await expect(page.getByText('Anonyme Spieler (Team-Anteil)').first()).toBeVisible();
+  });
+
+  test('MatchDetailView renders quarters & boxscore for finished matches and pre-game preview for upcoming matches', async ({
+    page,
+  }) => {
+    // 1. Finished match -> MatchStatsSection (quarters, butterfly, boxscore & anonymous player)
+    await page.goto('/matches/2915152');
+    const statsSection = page.getByTestId('match-stats-section');
+    await expect(statsSection).toBeVisible();
+    await expect(statsSection.getByText('Anonymer Spieler')).toBeVisible();
+    await expect(statsSection.getByText('Katara Lischka').first()).toBeVisible();
+
+    // Clicking a player opens PlayerDetailDrawer
+    await statsSection.getByRole('cell', { name: /Katara Lischka/ }).click();
+    await expect(page.getByTestId('player-detail-drawer')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 2. Upcoming match -> MatchPreGamePreview (ranks, form, H2H, league link)
+    await page.goto('/matches/2915201');
+    const preview = page.getByTestId('match-pregame-preview');
+    await expect(preview).toBeVisible();
+    await expect(preview.getByText('56:55')).toBeVisible();
+
+    // Clicking "Liga & Tabelle öffnen" navigates internally to /leagues/1
+    await preview.getByRole('button', { name: /Liga & Tabelle/i }).click();
+    await expect(page).toHaveURL(/\/leagues\/1$/);
   });
 });

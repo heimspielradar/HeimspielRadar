@@ -288,3 +288,96 @@ export interface PlayerDetailResponse {
   doubleDigitGames: number;
   gameLog: PlayerGameLogEntry[];
 }
+
+export interface MatchQuarterBreakdownPoint {
+  label: string;
+  homePts: number;
+  guestPts: number;
+  homeCum: number;
+  guestCum: number;
+  leadDiff: number;
+}
+
+export interface MatchTeamComparisonRow {
+  key: string;
+  label: string;
+  home: number;
+  guest: number;
+  unit?: string;
+  fullScoutingOnly?: boolean;
+  lowerIsBetter?: boolean;
+}
+
+export interface MatchBoxscorePlayerRow {
+  personId: number;
+  name: string;
+  jerseyNo?: string | null;
+  teamId: number;
+  isHome: boolean;
+  isAnonymous: boolean;
+  pts: number;
+  twoMade: number;
+  threeMade: number;
+  ftMade: number;
+  ftAtt: number;
+  ftPct: number;
+  fouls: number;
+  eff: number;
+  minutes?: number;
+  rebOff?: number;
+  rebDef?: number;
+  rebTotal?: number;
+  assists?: number;
+  steals?: number;
+  blocks?: number;
+  turnovers?: number;
+}
+
+export interface MatchH2HMeetingSummary {
+  matchId: number;
+  matchDay: number;
+  kickoffDate: string | null;
+  homeTeamId: number;
+  homeTeamName: string;
+  homeTeamShortName: string;
+  guestTeamId: number;
+  guestTeamName: string;
+  guestTeamShortName: string;
+  result: string;
+  winnerTeamId: number | null;
+}
+
+export interface MatchTeamPreviewInfo {
+  teamId: number;
+  teamName: string;
+  shortName: string;
+  rank: number | null;
+  games: number;
+  wins: number;
+  losses: number;
+  winRatePct: number;
+  ppg: number;
+  oppg: number;
+  diff: number;
+  form: FormResult[];
+}
+
+export interface MatchPreGamePreview {
+  home: MatchTeamPreviewInfo;
+  guest: MatchTeamPreviewInfo;
+  h2hMeetings: MatchH2HMeetingSummary[];
+}
+
+export interface MatchStatsResponse {
+  matchId: number;
+  leagueId: number;
+  isFinished: boolean;
+  hasBoxscore: boolean;
+  hasFullScouting: boolean;
+  quarters: MatchQuarterBreakdownPoint[];
+  teamComparison: MatchTeamComparisonRow[];
+  homeBoxscore: MatchBoxscorePlayerRow[];
+  guestBoxscore: MatchBoxscorePlayerRow[];
+  topPerformers: MatchBoxscorePlayerRow[];
+  preGamePreview: MatchPreGamePreview | null;
+}

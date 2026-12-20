@@ -8,13 +8,22 @@ import {
 import { aliasedTable, and, asc, eq } from 'drizzle-orm';
 import {
   LeagueBoxscoreStatusResponse,
+  LeagueDashboardResponse,
   LeaguePlayersQuery,
   LeaguePlayersResponse,
+  MatchBoxscorePlayerRow,
+  MatchH2HMeetingSummary,
+  MatchPreGamePreview,
+  MatchQuarterBreakdownPoint,
+  MatchStatsResponse,
+  MatchTeamComparisonRow,
+  MatchTeamPreviewInfo,
   PlayerDetailResponse,
   PlayerGameLogEntry,
   PlayerPercentiles,
   PlayerSeasonStatsRow,
   PlayerSortMetric,
+  StandingsRow,
   TeamRosterResponse,
 } from '@sundayleague/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
@@ -22,10 +31,11 @@ import {
   leagues,
   matches,
   matchPlayerStats,
+  MatchQuarterScoresRow,
   teams,
 } from '../database/schema';
 import { BoxscoreSyncService } from '../scraper/boxscore-sync.service';
-import { parseMatchScore } from './league-stats.service';
+import { LeagueStatsService, parseMatchScore } from './league-stats.service';
 
 export interface RawPlayerStatRow {
   matchId: number;
@@ -488,13 +498,237 @@ function normalizeKickoffTimeForSort(time?: string | null): string {
   return time;
 }
 
+/**
+ * Transforms raw DB quarter scores into cumulative quarter breakdown points (Q1-Q4 + optional OT1/OT2).
+ */
+export function buildQuarterBreakdown(
+  quarterScores: MatchQuarterScoresRow | null | undefined
+): MatchQuarterBreakdownPoint[] {
+  if (!quarterScores) {
+    return [];
+  }
+
+  const rawPeriods: Array<{
+    label: string;
+    homePts: number | null | undefined;
+    guestPts: number | null | undefined;
+  }> = [
+    {
+      label: 'Q1',
+      homePts: quarterScores.homeQ1,
+      guestPts: quarterScores.guestQ1,
+    },
+    {
+      label: 'Q2',
+      homePts: quarterScores.homeQ2,
+      guestPts: quarterScores.guestQ2,
+    },
+    {
+      label: 'Q3',
+      homePts: quarterScores.homeQ3,
+      guestPts: quarterScores.guestQ3,
+    },
+    {
+      label: 'Q4',
+      homePts: quarterScores.homeQ4,
+      guestPts: quarterScores.guestQ4,
+    },
+    {
+      label: 'OT1',
+      homePts: quarterScores.homeOt1,
+      guestPts: quarterScores.guestOt1,
+    },
+    {
+      label: 'OT2',
+      homePts: quarterScores.homeOt2,
+      guestPts: quarterScores.guestOt2,
+    },
+  ];
+
+  const points: MatchQuarterBreakdownPoint[] = [];
+  let homeCum = 0;
+  let guestCum = 0;
+
+  for (const period of rawPeriods) {
+    if (
+      period.homePts === null ||
+      period.homePts === undefined ||
+      period.guestPts === null ||
+      period.guestPts === undefined ||
+      !Number.isFinite(period.homePts) ||
+      !Number.isFinite(period.guestPts)
+    ) {
+      continue;
+    }
+
+    homeCum += period.homePts;
+    guestCum += period.guestPts;
+
+    points.push({
+      label: period.label,
+      homePts: period.homePts,
+      guestPts: period.guestPts,
+      homeCum,
+      guestCum,
+      leadDiff: homeCum - guestCum,
+    });
+  }
+
+  return points;
+}
+
+function sumBoxscoreRows(rows: MatchBoxscorePlayerRow[]) {
+  let twoMade = 0;
+  let threeMade = 0;
+  let ftMade = 0;
+  let ftAtt = 0;
+  let fouls = 0;
+  let eff = 0;
+  let rebTotal = 0;
+  let assists = 0;
+  let steals = 0;
+  let turnovers = 0;
+
+  for (const row of rows) {
+    twoMade += row.twoMade;
+    threeMade += row.threeMade;
+    ftMade += row.ftMade;
+    ftAtt += row.ftAtt;
+    fouls += row.fouls;
+    eff += row.eff;
+    rebTotal += row.rebTotal ?? 0;
+    assists += row.assists ?? 0;
+    steals += row.steals ?? 0;
+    turnovers += row.turnovers ?? 0;
+  }
+
+  return {
+    twoMade,
+    threeMade,
+    ftMade,
+    ftAtt,
+    ftPct: ftAtt > 0 ? round1((ftMade / ftAtt) * 100) : 0,
+    fouls,
+    eff,
+    rebTotal,
+    assists,
+    steals,
+    turnovers,
+  };
+}
+
+/**
+ * Builds head-to-head team comparison rows from home and guest match boxscore rows.
+ */
+export function buildTeamComparison(
+  homeRows: MatchBoxscorePlayerRow[],
+  guestRows: MatchBoxscorePlayerRow[],
+  hasFullScouting: boolean
+): MatchTeamComparisonRow[] {
+  const home = sumBoxscoreRows(homeRows);
+  const guest = sumBoxscoreRows(guestRows);
+
+  const comparison: MatchTeamComparisonRow[] = [
+    {
+      key: 'two',
+      label: '2-Punkte Treffer',
+      home: home.twoMade,
+      guest: guest.twoMade,
+    },
+    {
+      key: 'three',
+      label: '3-Punkte Treffer',
+      home: home.threeMade,
+      guest: guest.threeMade,
+    },
+    {
+      key: 'ft',
+      label: 'Freiwürfe getroffen',
+      home: home.ftMade,
+      guest: guest.ftMade,
+    },
+    {
+      key: 'ftPct',
+      label: 'Freiwurfquote',
+      home: home.ftPct,
+      guest: guest.ftPct,
+      unit: '%',
+    },
+    {
+      key: 'fouls',
+      label: 'Team-Fouls',
+      home: home.fouls,
+      guest: guest.fouls,
+      lowerIsBetter: true,
+    },
+    {
+      key: 'eff',
+      label: 'Team-Effektivität',
+      home: home.eff,
+      guest: guest.eff,
+    },
+  ];
+
+  if (hasFullScouting) {
+    comparison.push(
+      {
+        key: 'reb',
+        label: 'Rebounds',
+        home: home.rebTotal,
+        guest: guest.rebTotal,
+        fullScoutingOnly: true,
+      },
+      {
+        key: 'ast',
+        label: 'Assists',
+        home: home.assists,
+        guest: guest.assists,
+        fullScoutingOnly: true,
+      },
+      {
+        key: 'stl',
+        label: 'Steals',
+        home: home.steals,
+        guest: guest.steals,
+        fullScoutingOnly: true,
+      },
+      {
+        key: 'to',
+        label: 'Turnovers',
+        home: home.turnovers,
+        guest: guest.turnovers,
+        fullScoutingOnly: true,
+        lowerIsBetter: true,
+      }
+    );
+  }
+
+  return comparison;
+}
+
+function compareBoxscoreRows(
+  a: MatchBoxscorePlayerRow,
+  b: MatchBoxscorePlayerRow
+): number {
+  if (b.pts !== a.pts) {
+    return b.pts - a.pts;
+  }
+
+  if (b.eff !== a.eff) {
+    return b.eff - a.eff;
+  }
+
+  return a.name.localeCompare(b.name);
+}
+
 @Injectable()
 export class PlayerStatsService {
   private readonly logger = new Logger(PlayerStatsService.name);
 
   constructor(
     @Inject(DRIZZLE_DB) private readonly db: DrizzleDb | null,
-    @Optional() private readonly boxscoreSyncService?: BoxscoreSyncService
+    @Optional() private readonly boxscoreSyncService?: BoxscoreSyncService,
+    @Optional() private readonly leagueStatsService?: LeagueStatsService
   ) {}
 
   /**
@@ -778,6 +1012,295 @@ export class PlayerStatsService {
       seasonHighPts,
       doubleDigitGames,
       gameLog,
+    };
+  }
+
+  /**
+   * Returns match-level quarter breakdown, boxscore & team comparison for finished matches,
+   * or standings & H2H pre-game preview for upcoming matches.
+   */
+  async getMatchStats(matchId: number): Promise<MatchStatsResponse> {
+    if (!this.db) {
+      throw new Error(
+        'Database is not configured! Please set DATABASE_URL in .env.'
+      );
+    }
+
+    const homeTeam = aliasedTable(teams, 'home_team');
+    const guestTeam = aliasedTable(teams, 'guest_team');
+
+    const [matchRecord] = await this.db
+      .select({
+        match: matches,
+        league: leagues,
+        homeTeam,
+        guestTeam,
+      })
+      .from(matches)
+      .innerJoin(leagues, eq(matches.leagueId, leagues.id))
+      .innerJoin(homeTeam, eq(matches.homeTeamId, homeTeam.id))
+      .innerJoin(guestTeam, eq(matches.guestTeamId, guestTeam.id))
+      .where(eq(matches.id, matchId))
+      .limit(1);
+
+    if (!matchRecord) {
+      throw new NotFoundException(`Match with ID ${matchId} not found`);
+    }
+
+    const { match, league } = matchRecord;
+    const isFinished = parseMatchScore(match.result) !== null;
+
+    if (isFinished) {
+      let resolvedQuarterScores = match.quarterScores ?? null;
+
+      if (!match.boxscoreSyncedAt && this.boxscoreSyncService) {
+        try {
+          const syncResult = await this.boxscoreSyncService.syncMatchBoxscore({
+            matchId: match.id,
+            leagueId: match.leagueId,
+            dbbLeagueId: league.dbbId,
+            leagueName: league.name,
+            homeTeamId: match.homeTeamId,
+            guestTeamId: match.guestTeamId,
+          });
+
+          if (syncResult?.quarterScores) {
+            resolvedQuarterScores = syncResult.quarterScores;
+          } else {
+            const [refreshed] = await this.db
+              .select({ quarterScores: matches.quarterScores })
+              .from(matches)
+              .where(eq(matches.id, match.id))
+              .limit(1);
+
+            if (refreshed?.quarterScores) {
+              resolvedQuarterScores = refreshed.quarterScores;
+            }
+          }
+        } catch (err) {
+          this.logger.warn(
+            `On-demand boxscore sync failed for match ${match.id}:`,
+            err
+          );
+        }
+      }
+
+      const statRows = await this.db
+        .select()
+        .from(matchPlayerStats)
+        .where(eq(matchPlayerStats.matchId, match.id));
+
+      const hasFullScouting = statRows.some(
+        (row) =>
+          (row.rebTotal ?? 0) > 0 ||
+          (row.assists ?? 0) > 0 ||
+          (row.steals ?? 0) > 0 ||
+          (row.blocks ?? 0) > 0
+      );
+
+      const mappedRows: MatchBoxscorePlayerRow[] = statRows.map((row) => {
+        const isAnonymous = Boolean(row.isAnonymous || row.personId === 0);
+
+        const name = isAnonymous
+          ? 'Anonymer Spieler'
+          : formatPlayerName(row.firstName, row.lastName, row.personId);
+
+        const ftPct =
+          row.ftAtt > 0 ? round1((row.ftMade / row.ftAtt) * 100) : 0;
+
+        const mapped: MatchBoxscorePlayerRow = {
+          personId: isAnonymous ? 0 : row.personId,
+          name,
+          jerseyNo: row.jerseyNo ?? null,
+          teamId: row.teamId,
+          isHome: row.teamId === match.homeTeamId,
+          isAnonymous,
+          pts: row.pts,
+          twoMade: row.twoMade,
+          threeMade: row.threeMade,
+          ftMade: row.ftMade,
+          ftAtt: row.ftAtt,
+          ftPct,
+          fouls: row.fouls,
+          eff: row.eff,
+        };
+
+        if (hasFullScouting) {
+          mapped.minutes = row.minutes;
+          mapped.rebOff = row.rebOff;
+          mapped.rebDef = row.rebDef;
+          mapped.rebTotal = row.rebTotal;
+          mapped.assists = row.assists;
+          mapped.steals = row.steals;
+          mapped.blocks = row.blocks;
+          mapped.turnovers = row.turnovers;
+        }
+
+        return mapped;
+      });
+
+      const homeBoxscore = mappedRows
+        .filter((row) => row.teamId === match.homeTeamId)
+        .sort(compareBoxscoreRows);
+
+      const guestBoxscore = mappedRows
+        .filter((row) => row.teamId === match.guestTeamId)
+        .sort(compareBoxscoreRows);
+
+      const hasBoxscore = homeBoxscore.length > 0 || guestBoxscore.length > 0;
+
+      const topPerformers = [
+        ...homeBoxscore.slice(0, 4),
+        ...guestBoxscore.slice(0, 4),
+      ].sort(compareBoxscoreRows);
+
+      const quarters = buildQuarterBreakdown(resolvedQuarterScores);
+
+      const teamComparison = hasBoxscore
+        ? buildTeamComparison(homeBoxscore, guestBoxscore, hasFullScouting)
+        : [];
+
+      return {
+        matchId: match.id,
+        leagueId: match.leagueId,
+        isFinished: true,
+        hasBoxscore,
+        hasFullScouting,
+        quarters,
+        teamComparison,
+        homeBoxscore,
+        guestBoxscore,
+        topPerformers,
+        preGamePreview: null,
+      };
+    }
+
+    let preGamePreview: MatchPreGamePreview | null = null;
+
+    if (this.leagueStatsService) {
+      try {
+        const dashboard = await this.leagueStatsService.getLeagueDashboard(
+          match.leagueId
+        );
+
+        preGamePreview = this.buildPreGamePreview(
+          matchRecord.homeTeam,
+          matchRecord.guestTeam,
+          dashboard
+        );
+      } catch (err) {
+        this.logger.warn(
+          `Failed to build pre-game preview for match ${match.id}:`,
+          err
+        );
+      }
+    }
+
+    return {
+      matchId: match.id,
+      leagueId: match.leagueId,
+      isFinished: false,
+      hasBoxscore: false,
+      hasFullScouting: false,
+      quarters: [],
+      teamComparison: [],
+      homeBoxscore: [],
+      guestBoxscore: [],
+      topPerformers: [],
+      preGamePreview,
+    };
+  }
+
+  private buildPreGamePreview(
+    homeTeam: ResolvedTeam,
+    guestTeam: ResolvedTeam,
+    dashboard: LeagueDashboardResponse
+  ): MatchPreGamePreview {
+    const findStanding = (team: ResolvedTeam): StandingsRow | null =>
+      dashboard.standings.overall.find(
+        (row) =>
+          row.teamId === team.id ||
+          (team.dbbId > 0 && row.teamDbbId === team.dbbId)
+      ) ?? null;
+
+    const toPreviewInfo = (
+      team: ResolvedTeam,
+      standing: StandingsRow | null
+    ): MatchTeamPreviewInfo => {
+      const games = standing?.games ?? 0;
+      const wins = standing?.wins ?? 0;
+      const losses = standing?.losses ?? 0;
+
+      return {
+        teamId: team.id,
+        teamName: team.name,
+        shortName: team.shortName || standing?.shortName || team.name,
+        rank: standing?.rank ?? null,
+        games,
+        wins,
+        losses,
+        winRatePct: games > 0 ? Math.round((wins / games) * 100) : 0,
+        ppg: standing?.ppg ?? 0,
+        oppg: standing?.oppg ?? 0,
+        diff: standing?.diff ?? 0,
+        form: standing?.form ?? [],
+      };
+    };
+
+    const h2hMeetings: MatchH2HMeetingSummary[] = dashboard.matches
+      .filter((m) => {
+        const isBetweenTeams =
+          (m.homeTeam.id === homeTeam.id && m.guestTeam.id === guestTeam.id) ||
+          (m.homeTeam.id === guestTeam.id && m.guestTeam.id === homeTeam.id);
+
+        return isBetweenTeams && parseMatchScore(m.result) !== null;
+      })
+      .sort((a, b) => {
+        const dateA = a.kickoffDate ?? '';
+        const dateB = b.kickoffDate ?? '';
+
+        if (dateA !== dateB) {
+          return dateB.localeCompare(dateA);
+        }
+
+        if (b.matchDay !== a.matchDay) {
+          return b.matchDay - a.matchDay;
+        }
+
+        return b.id - a.id;
+      })
+      .map((m) => {
+        const score = parseMatchScore(m.result);
+        let winnerTeamId: number | null = null;
+
+        if (score) {
+          if (score.homePts > score.guestPts) {
+            winnerTeamId = m.homeTeam.id;
+          } else if (score.guestPts > score.homePts) {
+            winnerTeamId = m.guestTeam.id;
+          }
+        }
+
+        return {
+          matchId: m.id,
+          matchDay: m.matchDay,
+          kickoffDate: m.kickoffDate ?? null,
+          homeTeamId: m.homeTeam.id,
+          homeTeamName: m.homeTeam.name,
+          homeTeamShortName: m.homeTeam.shortName || m.homeTeam.name,
+          guestTeamId: m.guestTeam.id,
+          guestTeamName: m.guestTeam.name,
+          guestTeamShortName: m.guestTeam.shortName || m.guestTeam.name,
+          result:
+            m.result ?? (score ? `${score.homePts}:${score.guestPts}` : ''),
+          winnerTeamId,
+        };
+      });
+
+    return {
+      home: toPreviewInfo(homeTeam, findStanding(homeTeam)),
+      guest: toPreviewInfo(guestTeam, findStanding(guestTeam)),
+      h2hMeetings,
     };
   }
 

@@ -233,16 +233,15 @@ test.describe('Match Quick-Action Links (Issue #95)', () => {
       'Live-Ticker nach Spielbeginn verfügbar',
     );
 
-    // 5. Standings link
+    // 5. Standings button (internal navigation to /leagues/:id)
     const standingsLink1001 = toolbar1001.locator('[data-action="standings"]');
     await expect(standingsLink1001).toBeVisible();
     await expect(standingsLink1001).toHaveAttribute(
-      'href',
-      'https://www.basketball-bund.net/static/#/liga/50001/tabelle',
+      'title',
+      'Ligatabelle & Stats öffnen',
     );
-    await expect(standingsLink1001).toHaveAttribute('target', '_blank');
 
-    // Finished match 1002: Boxscore and Play-by-Play highlighted with active titles
+    // Finished match 1002: Boxscore (internal) and Play-by-Play highlighted with active titles
     const card1002 = page.locator('[data-match-id="1002"]');
     await expect(card1002).toBeVisible();
 
@@ -250,7 +249,7 @@ test.describe('Match Quick-Action Links (Issue #95)', () => {
     const boxLink1002 = toolbar1002.locator('[data-action="boxscore"]');
     await expect(boxLink1002).toHaveAttribute(
       'title',
-      'DBB Boxscore & Spielerstatistiken',
+      'Boxscore & Spielstatistiken öffnen',
     );
 
     const pbpLink1002 = toolbar1002.locator('[data-action="playbyplay"]');
