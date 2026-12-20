@@ -1306,7 +1306,20 @@ describe('PlayerStatsService', () => {
             winnerTeamId: 1,
           },
         ],
+        prediction: expect.objectContaining({
+          favorite: 'home',
+          homeWinPct: expect.any(Number),
+          guestWinPct: expect.any(Number),
+          reasons: expect.any(Array),
+        }),
       });
+
+      const prediction = stats.preGamePreview?.prediction;
+
+      expect(prediction).toBeDefined();
+      expect((prediction?.homeWinPct ?? 0) + (prediction?.guestWinPct ?? 0)).toBe(100);
+      expect(prediction?.homeWinPct).toBeGreaterThan(70);
+      expect(prediction?.reasons.length).toBeGreaterThan(0);
     });
   });
 });

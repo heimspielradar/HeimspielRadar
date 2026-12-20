@@ -454,6 +454,23 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
             winnerTeamId: 10,
           },
         ],
+        prediction: {
+          homeWinPct: 86,
+          guestWinPct: 14,
+          favorite: 'home',
+          reasons: [
+            {
+              key: 'net_rating',
+              label: 'Korbdifferenz (+17.2 vs. +5.5 Pkt./Sp.)',
+              favors: 'home',
+            },
+            {
+              key: 'h2h',
+              label: 'Direkter Vergleich (1:0 diese Saison)',
+              favors: 'home',
+            },
+          ],
+        },
       },
     };
 
@@ -512,6 +529,12 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
       );
 
       expect(html).toContain('data-testid="match-pregame-preview"');
+      expect(html).toContain('data-testid="match-prediction"');
+      expect(html).toContain('Favorit: MTV (86%)');
+      expect(html).toContain('86%');
+      expect(html).toContain('14%');
+      expect(html).toContain('Warum?');
+      expect(html).toContain('Korbdifferenz (+17.2 vs. +5.5 Pkt./Sp.)');
       expect(html).toContain('#1');
       expect(html).toContain('#3');
       expect(html).toContain('83.4');

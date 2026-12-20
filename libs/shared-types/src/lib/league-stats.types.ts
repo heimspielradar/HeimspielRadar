@@ -362,10 +362,35 @@ export interface MatchTeamPreviewInfo {
   form: FormResult[];
 }
 
+export type MatchFavoriteSide = 'home' | 'guest' | 'even';
+
+export type MatchPredictionReasonKey =
+  | 'net_rating'
+  | 'win_rate'
+  | 'form'
+  | 'home_away'
+  | 'rank'
+  | 'h2h'
+  | 'sample_size';
+
+export interface MatchPredictionReason {
+  key: MatchPredictionReasonKey;
+  label: string;
+  favors: MatchFavoriteSide;
+}
+
+export interface MatchPreGamePrediction {
+  homeWinPct: number;
+  guestWinPct: number;
+  favorite: MatchFavoriteSide;
+  reasons: MatchPredictionReason[];
+}
+
 export interface MatchPreGamePreview {
   home: MatchTeamPreviewInfo;
   guest: MatchTeamPreviewInfo;
   h2hMeetings: MatchH2HMeetingSummary[];
+  prediction: MatchPreGamePrediction;
 }
 
 export interface MatchStatsResponse {
