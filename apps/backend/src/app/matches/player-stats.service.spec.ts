@@ -1,11 +1,17 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PgTable } from 'drizzle-orm/pg-core';
-import { LeagueBoxscoreStatusResponse } from '@sundayleague/shared-types';
+import {
+  LeagueBoxscoreStatusResponse,
+  LeagueDashboardResponse,
+  MatchBoxscorePlayerRow,
+} from '@sundayleague/shared-types';
 import { DRIZZLE_DB } from '../database/database.module';
 import {
   leagues,
+  matches,
   matchPlayerStats,
+  MatchQuarterScoresRow,
   teams,
 } from '../database/schema';
 import { BoxscoreSyncService } from '../scraper/boxscore-sync.service';
@@ -13,6 +19,8 @@ import { LeagueStatsService } from './league-stats.service';
 import { LeaguesController } from './leagues.controller';
 import {
   aggregatePlayerRows,
+  buildQuarterBreakdown,
+  buildTeamComparison,
   computePercentiles,
   PlayerStatsService,
   RawPlayerStatRow,
@@ -64,13 +72,37 @@ interface MockGameLogJoinRow {
   guestTeam: MockTeamRow;
 }
 
+interface MockMatchJoinRow {
+  match: {
+    id: number;
+    leagueId: number;
+    matchDay: number;
+    kickoffDate: string | null;
+    kickoffTime: string | null;
+    homeTeamId: number;
+    guestTeamId: number;
+    result: string | null;
+    quarterScores: MatchQuarterScoresRow | null;
+    boxscoreSyncedAt: Date | null;
+  };
+  league: MockLeagueRow;
+  homeTeam: MockTeamRow;
+  guestTeam: MockTeamRow;
+}
+
 interface MockSelection {
   match?: object;
+  quarterScores?: object;
 }
 
 interface MockBoxscoreSyncService {
   enqueueLeagueBoxscoreSync: jest.Mock;
   getLeagueBoxscoreStatus: jest.Mock;
+  syncMatchBoxscore: jest.Mock;
+}
+
+interface MockLeagueStatsService {
+  getLeagueDashboard: jest.Mock;
 }
 
 class FakePlayerStatsDb {
@@ -78,6 +110,7 @@ class FakePlayerStatsDb {
   teamRows: MockTeamRow[] = [];
   rawStatRows: RawPlayerStatRow[] = [];
   gameLogRows: MockGameLogJoinRow[] = [];
+  matchRecordRows: MockMatchJoinRow[] = [];
 
   select(selection?: MockSelection) {
     return {
@@ -97,6 +130,31 @@ class FakePlayerStatsDb {
               limit: (n: number) => Promise.resolve(this.teamRows.slice(0, n)),
             }),
           };
+        }
+
+        if (table === matches) {
+          const isRefreshQuarterScores = Boolean(
+            selection && 'quarterScores' in selection
+          );
+
+          const chain = {
+            innerJoin: () => chain,
+            where: () => ({
+              limit: (n: number) => {
+                if (isRefreshQuarterScores) {
+                  return Promise.resolve(
+                    this.matchRecordRows.slice(0, n).map((row) => ({
+                      quarterScores: row.match.quarterScores,
+                    }))
+                  );
+                }
+
+                return Promise.resolve(this.matchRecordRows.slice(0, n));
+              },
+            }),
+          };
+
+          return chain;
         }
 
         if (table === matchPlayerStats) {
@@ -136,6 +194,7 @@ describe('PlayerStatsService', () => {
   let controller: LeaguesController;
   let fakeDb: FakePlayerStatsDb;
   let mockBoxscoreSyncService: MockBoxscoreSyncService;
+  let mockLeagueStatsService: MockLeagueStatsService;
 
   const defaultBoxscoreStatus: LeagueBoxscoreStatusResponse = {
     leagueId: 7,
@@ -189,6 +248,15 @@ describe('PlayerStatsService', () => {
       getLeagueBoxscoreStatus: jest
         .fn()
         .mockResolvedValue(defaultBoxscoreStatus),
+      syncMatchBoxscore: jest.fn().mockResolvedValue({
+        matchId: 0,
+        playerRowsCount: 0,
+        quarterScores: null,
+      }),
+    };
+
+    mockLeagueStatsService = {
+      getLeagueDashboard: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -197,7 +265,7 @@ describe('PlayerStatsService', () => {
         PlayerStatsService,
         { provide: DRIZZLE_DB, useValue: fakeDb },
         { provide: BoxscoreSyncService, useValue: mockBoxscoreSyncService },
-        { provide: LeagueStatsService, useValue: {} },
+        { provide: LeagueStatsService, useValue: mockLeagueStatsService },
       ],
     }).compile();
 
@@ -657,6 +725,588 @@ describe('PlayerStatsService', () => {
       expect(mockBoxscoreSyncService.enqueueLeagueBoxscoreSync).toHaveBeenCalledWith(7);
       expect(status.queueStatus).toBe('complete');
       expect(syncRes.queueStatus).toBe('complete');
+    });
+  });
+
+  describe('buildQuarterBreakdown', () => {
+    it('computes cumulative home/guest totals and leadDiff across Q1-Q4 and OT1', () => {
+      const breakdown = buildQuarterBreakdown({
+        homeQ1: 20,
+        guestQ1: 15,
+        homeQ2: 14,
+        guestQ2: 22,
+        homeQ3: 18,
+        guestQ3: 15,
+        homeQ4: 20,
+        guestQ4: 20,
+        homeOt1: 11,
+        guestOt1: 8,
+        homeOt2: null,
+        guestOt2: null,
+      });
+
+      expect(breakdown).toEqual([
+        {
+          label: 'Q1',
+          homePts: 20,
+          guestPts: 15,
+          homeCum: 20,
+          guestCum: 15,
+          leadDiff: 5,
+        },
+        {
+          label: 'Q2',
+          homePts: 14,
+          guestPts: 22,
+          homeCum: 34,
+          guestCum: 37,
+          leadDiff: -3,
+        },
+        {
+          label: 'Q3',
+          homePts: 18,
+          guestPts: 15,
+          homeCum: 52,
+          guestCum: 52,
+          leadDiff: 0,
+        },
+        {
+          label: 'Q4',
+          homePts: 20,
+          guestPts: 20,
+          homeCum: 72,
+          guestCum: 72,
+          leadDiff: 0,
+        },
+        {
+          label: 'OT1',
+          homePts: 11,
+          guestPts: 8,
+          homeCum: 83,
+          guestCum: 80,
+          leadDiff: 3,
+        },
+      ]);
+    });
+
+    it('returns an empty array when quarterScores is null or undefined', () => {
+      expect(buildQuarterBreakdown(null)).toEqual([]);
+      expect(buildQuarterBreakdown(undefined)).toEqual([]);
+    });
+  });
+
+  describe('buildTeamComparison', () => {
+    const makeBoxscoreRow = (
+      overrides: Partial<MatchBoxscorePlayerRow>
+    ): MatchBoxscorePlayerRow => ({
+      personId: 1,
+      name: 'Spieler A',
+      jerseyNo: '10',
+      teamId: 1,
+      isHome: true,
+      isAnonymous: false,
+      pts: 12,
+      twoMade: 3,
+      threeMade: 1,
+      ftMade: 3,
+      ftAtt: 4,
+      ftPct: 75,
+      fouls: 2,
+      eff: 14,
+      ...overrides,
+    });
+
+    it('computes standard comparison rows without full-scouting metrics when hasFullScouting is false', () => {
+      const homeRows = [
+        makeBoxscoreRow({
+          twoMade: 5,
+          threeMade: 2,
+          ftMade: 4,
+          ftAtt: 6,
+          fouls: 3,
+          eff: 20,
+        }),
+        makeBoxscoreRow({
+          twoMade: 3,
+          threeMade: 1,
+          ftMade: 2,
+          ftAtt: 3,
+          fouls: 2,
+          eff: 10,
+        }),
+      ];
+
+      const guestRows = [
+        makeBoxscoreRow({
+          teamId: 2,
+          isHome: false,
+          twoMade: 6,
+          threeMade: 4,
+          ftMade: 3,
+          ftAtt: 4,
+          fouls: 4,
+          eff: 24,
+        }),
+      ];
+
+      const rows = buildTeamComparison(homeRows, guestRows, false);
+
+      expect(rows).toEqual([
+        { key: 'two', label: '2-Punkte Treffer', home: 8, guest: 6 },
+        { key: 'three', label: '3-Punkte Treffer', home: 3, guest: 4 },
+        { key: 'ft', label: 'Freiwürfe getroffen', home: 6, guest: 3 },
+        {
+          key: 'ftPct',
+          label: 'Freiwurfquote',
+          home: 66.7,
+          guest: 75,
+          unit: '%',
+        },
+        {
+          key: 'fouls',
+          label: 'Team-Fouls',
+          home: 5,
+          guest: 4,
+          lowerIsBetter: true,
+        },
+        { key: 'eff', label: 'Team-Effektivität', home: 30, guest: 24 },
+      ]);
+    });
+
+    it('includes full-scouting rows (reb, ast, stl, to) when hasFullScouting is true', () => {
+      const homeRows = [
+        makeBoxscoreRow({
+          rebTotal: 12,
+          assists: 7,
+          steals: 4,
+          turnovers: 3,
+        }),
+      ];
+
+      const guestRows = [
+        makeBoxscoreRow({
+          teamId: 2,
+          isHome: false,
+          rebTotal: 9,
+          assists: 5,
+          steals: 2,
+          turnovers: 6,
+        }),
+      ];
+
+      const rows = buildTeamComparison(homeRows, guestRows, true);
+
+      expect(rows).toHaveLength(10);
+      expect(rows.slice(6)).toEqual([
+        {
+          key: 'reb',
+          label: 'Rebounds',
+          home: 12,
+          guest: 9,
+          fullScoutingOnly: true,
+        },
+        {
+          key: 'ast',
+          label: 'Assists',
+          home: 7,
+          guest: 5,
+          fullScoutingOnly: true,
+        },
+        {
+          key: 'stl',
+          label: 'Steals',
+          home: 4,
+          guest: 2,
+          fullScoutingOnly: true,
+        },
+        {
+          key: 'to',
+          label: 'Turnovers',
+          home: 3,
+          guest: 6,
+          fullScoutingOnly: true,
+          lowerIsBetter: true,
+        },
+      ]);
+    });
+  });
+
+  describe('getMatchStats', () => {
+    it('throws NotFoundException when match does not exist', async () => {
+      fakeDb.matchRecordRows = [];
+
+      await expect(service.getMatchStats(99999)).rejects.toThrow(
+        NotFoundException
+      );
+    });
+
+    it('triggers on-demand boxscore sync when boxscoreSyncedAt is null, preserves anonymous players, and returns quarters & teamComparison', async () => {
+      const syncedQuarters: MatchQuarterScoresRow = {
+        homeQ1: 18,
+        guestQ1: 14,
+        homeQ2: 16,
+        guestQ2: 19,
+        homeQ3: 22,
+        guestQ3: 15,
+        homeQ4: 19,
+        guestQ4: 18,
+      };
+
+      fakeDb.matchRecordRows = [
+        {
+          match: {
+            id: 55501,
+            leagueId: 7,
+            matchDay: 5,
+            kickoffDate: '2026-10-18',
+            kickoffTime: '18:00',
+            homeTeamId: 1,
+            guestTeamId: 2,
+            result: '75:66',
+            quarterScores: null,
+            boxscoreSyncedAt: null,
+          },
+          league: { id: 7, dbbId: 52539, name: 'Regionalliga Frauen' },
+          homeTeam: {
+            id: 1,
+            dbbId: 101,
+            name: 'MTV Stuttgart',
+            shortName: 'MTV',
+          },
+          guestTeam: {
+            id: 2,
+            dbbId: 102,
+            name: 'TS Durlach',
+            shortName: 'DUR',
+          },
+        },
+      ];
+
+      mockBoxscoreSyncService.syncMatchBoxscore.mockResolvedValueOnce({
+        matchId: 55501,
+        playerRowsCount: 3,
+        quarterScores: syncedQuarters,
+      });
+
+      fakeDb.rawStatRows = [
+        makeStatRow({
+          matchId: 55501,
+          teamId: 1,
+          personId: 301,
+          firstName: 'Katara',
+          lastName: 'Lischka',
+          pts: 24,
+          twoMade: 7,
+          threeMade: 2,
+          ftMade: 4,
+          ftAtt: 5,
+          fouls: 2,
+          eff: 29,
+        }),
+        makeStatRow({
+          matchId: 55501,
+          teamId: 1,
+          personId: 0,
+          firstName: null,
+          lastName: null,
+          jerseyNo: '**',
+          isAnonymous: true,
+          pts: 11,
+          twoMade: 4,
+          threeMade: 1,
+          ftMade: 0,
+          ftAtt: 0,
+          fouls: 1,
+          eff: 12,
+        }),
+        makeStatRow({
+          matchId: 55501,
+          teamId: 2,
+          personId: 401,
+          firstName: 'Lina',
+          lastName: 'Weidmann',
+          pts: 20,
+          twoMade: 6,
+          threeMade: 2,
+          ftMade: 2,
+          ftAtt: 4,
+          fouls: 3,
+          eff: 21,
+        }),
+      ];
+
+      const stats = await service.getMatchStats(55501);
+
+      expect(mockBoxscoreSyncService.syncMatchBoxscore).toHaveBeenCalledWith({
+        matchId: 55501,
+        leagueId: 7,
+        dbbLeagueId: 52539,
+        leagueName: 'Regionalliga Frauen',
+        homeTeamId: 1,
+        guestTeamId: 2,
+      });
+
+      expect(stats.isFinished).toBe(true);
+      expect(stats.hasBoxscore).toBe(true);
+      expect(stats.hasFullScouting).toBe(false);
+      expect(stats.preGamePreview).toBeNull();
+      expect(stats.quarters).toHaveLength(4);
+      expect(stats.quarters[3]).toEqual({
+        label: 'Q4',
+        homePts: 19,
+        guestPts: 18,
+        homeCum: 75,
+        guestCum: 66,
+        leadDiff: 9,
+      });
+
+      expect(stats.homeBoxscore).toHaveLength(2);
+      expect(stats.homeBoxscore[0]).toMatchObject({
+        personId: 301,
+        name: 'Katara Lischka',
+        isHome: true,
+        isAnonymous: false,
+        pts: 24,
+        ftPct: 80,
+      });
+      expect(stats.homeBoxscore[1]).toMatchObject({
+        personId: 0,
+        name: 'Anonymer Spieler',
+        isHome: true,
+        isAnonymous: true,
+        pts: 11,
+      });
+
+      expect(stats.guestBoxscore).toHaveLength(1);
+      expect(stats.topPerformers.map((p) => p.pts)).toEqual([24, 20, 11]);
+      expect(stats.teamComparison).toHaveLength(6);
+    });
+
+    it('returns preGamePreview with standings ranks, form, winRatePct, and H2H meetings for upcoming matches', async () => {
+      fakeDb.matchRecordRows = [
+        {
+          match: {
+            id: 55502,
+            leagueId: 7,
+            matchDay: 14,
+            kickoffDate: '2026-12-12',
+            kickoffTime: '19:00',
+            homeTeamId: 1,
+            guestTeamId: 2,
+            result: null,
+            quarterScores: null,
+            boxscoreSyncedAt: null,
+          },
+          league: { id: 7, dbbId: 52539, name: 'Regionalliga Frauen' },
+          homeTeam: {
+            id: 1,
+            dbbId: 101,
+            name: 'MTV Stuttgart',
+            shortName: 'MTV',
+          },
+          guestTeam: {
+            id: 2,
+            dbbId: 102,
+            name: 'TS Durlach',
+            shortName: 'DUR',
+          },
+        },
+      ];
+
+      const mockDashboard: LeagueDashboardResponse = {
+        league: { id: 7, dbbId: 52539, name: 'Regionalliga Frauen' },
+        dbbStandingsUrl:
+          'https://www.basketball-bund.net/static/#/liga/52539/tabelle',
+        totalMatchDays: 22,
+        currentMatchDay: 13,
+        standings: {
+          overall: [
+            {
+              rank: 2,
+              teamId: 1,
+              teamDbbId: 101,
+              teamName: 'MTV Stuttgart',
+              shortName: 'MTV',
+              games: 10,
+              wins: 8,
+              losses: 2,
+              points: 16,
+              pointsFor: 720,
+              pointsAgainst: 610,
+              diff: 110,
+              ppg: 72,
+              oppg: 61,
+              form: ['W', 'W', 'L', 'W', 'W'],
+            },
+            {
+              rank: 5,
+              teamId: 2,
+              teamDbbId: 102,
+              teamName: 'TS Durlach',
+              shortName: 'DUR',
+              games: 10,
+              wins: 5,
+              losses: 5,
+              points: 10,
+              pointsFor: 640,
+              pointsAgainst: 650,
+              diff: -10,
+              ppg: 64,
+              oppg: 65,
+              form: ['L', 'W', 'L', 'W', 'L'],
+            },
+          ],
+          home: [],
+          away: [],
+        },
+        averages: { ppg: 68, oppg: 68, ftPct: 68, threePg: 5, foulsPg: 17 },
+        rankHistory: [],
+        teamStats: [],
+        hasFullScouting: false,
+        matches: [
+          {
+            id: 55001,
+            leagueId: 7,
+            league: { id: 7, dbbId: 52539, name: 'Regionalliga Frauen' },
+            matchDay: 3,
+            matchNo: 301,
+            kickoffDate: '2026-10-03',
+            kickoffTime: '17:00',
+            homeTeam: {
+              id: 2,
+              dbbId: 102,
+              name: 'TS Durlach',
+              shortName: 'DUR',
+            },
+            guestTeam: {
+              id: 1,
+              dbbId: 101,
+              name: 'MTV Stuttgart',
+              shortName: 'MTV',
+            },
+            result: '62:70',
+            confirmed: true,
+          },
+          {
+            id: 55200,
+            leagueId: 7,
+            league: { id: 7, dbbId: 52539, name: 'Regionalliga Frauen' },
+            matchDay: 9,
+            matchNo: 901,
+            kickoffDate: '2026-11-14',
+            kickoffTime: '18:00',
+            homeTeam: {
+              id: 1,
+              dbbId: 101,
+              name: 'MTV Stuttgart',
+              shortName: 'MTV',
+            },
+            guestTeam: {
+              id: 2,
+              dbbId: 102,
+              name: 'TS Durlach',
+              shortName: 'DUR',
+            },
+            result: '64:69',
+            confirmed: true,
+          },
+          {
+            id: 55502,
+            leagueId: 7,
+            league: { id: 7, dbbId: 52539, name: 'Regionalliga Frauen' },
+            matchDay: 14,
+            matchNo: 1401,
+            kickoffDate: '2026-12-12',
+            kickoffTime: '19:00',
+            homeTeam: {
+              id: 1,
+              dbbId: 101,
+              name: 'MTV Stuttgart',
+              shortName: 'MTV',
+            },
+            guestTeam: {
+              id: 2,
+              dbbId: 102,
+              name: 'TS Durlach',
+              shortName: 'DUR',
+            },
+            result: null,
+            confirmed: false,
+          },
+        ],
+        crossTable: {},
+      };
+
+      mockLeagueStatsService.getLeagueDashboard.mockResolvedValueOnce(
+        mockDashboard
+      );
+
+      const stats = await service.getMatchStats(55502);
+
+      expect(mockBoxscoreSyncService.syncMatchBoxscore).not.toHaveBeenCalled();
+      expect(mockLeagueStatsService.getLeagueDashboard).toHaveBeenCalledWith(7);
+      expect(stats.isFinished).toBe(false);
+      expect(stats.hasBoxscore).toBe(false);
+      expect(stats.quarters).toEqual([]);
+      expect(stats.teamComparison).toEqual([]);
+      expect(stats.preGamePreview).toEqual({
+        home: {
+          teamId: 1,
+          teamName: 'MTV Stuttgart',
+          shortName: 'MTV',
+          rank: 2,
+          games: 10,
+          wins: 8,
+          losses: 2,
+          winRatePct: 80,
+          ppg: 72,
+          oppg: 61,
+          diff: 110,
+          form: ['W', 'W', 'L', 'W', 'W'],
+        },
+        guest: {
+          teamId: 2,
+          teamName: 'TS Durlach',
+          shortName: 'DUR',
+          rank: 5,
+          games: 10,
+          wins: 5,
+          losses: 5,
+          winRatePct: 50,
+          ppg: 64,
+          oppg: 65,
+          diff: -10,
+          form: ['L', 'W', 'L', 'W', 'L'],
+        },
+        h2hMeetings: [
+          {
+            matchId: 55200,
+            matchDay: 9,
+            kickoffDate: '2026-11-14',
+            homeTeamId: 1,
+            homeTeamName: 'MTV Stuttgart',
+            homeTeamShortName: 'MTV',
+            guestTeamId: 2,
+            guestTeamName: 'TS Durlach',
+            guestTeamShortName: 'DUR',
+            result: '64:69',
+            winnerTeamId: 2,
+          },
+          {
+            matchId: 55001,
+            matchDay: 3,
+            kickoffDate: '2026-10-03',
+            homeTeamId: 2,
+            homeTeamName: 'TS Durlach',
+            homeTeamShortName: 'DUR',
+            guestTeamId: 1,
+            guestTeamName: 'MTV Stuttgart',
+            guestTeamShortName: 'MTV',
+            result: '62:70',
+            winnerTeamId: 1,
+          },
+        ],
+      });
     });
   });
 });

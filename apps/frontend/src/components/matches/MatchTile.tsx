@@ -77,6 +77,27 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
       openKioskModal(match);
     };
 
+    const handleNavigateToLeague = (e: React.MouseEvent) => {
+      e.stopPropagation();
+
+      if (typeof window !== 'undefined' && match.leagueId > 0) {
+        window.history.pushState({}, '', `/leagues/${match.leagueId}`);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }
+    };
+
+    const handleLeagueKeyDown = (e: React.KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (typeof window !== 'undefined' && match.leagueId > 0) {
+          window.history.pushState({}, '', `/leagues/${match.leagueId}`);
+          window.dispatchEvent(new PopStateEvent('popstate'));
+        }
+      }
+    };
+
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -125,7 +146,16 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
                 </Badge>
               )}
 
-              <Badge variant="league" className="text-[10px]">
+              <Badge
+                variant="league"
+                role="button"
+                tabIndex={0}
+                data-testid="match-tile-league-badge"
+                title="Liga-Dashboard & Tabelle öffnen"
+                onClick={handleNavigateToLeague}
+                onKeyDown={handleLeagueKeyDown}
+                className="text-[10px] hover:border-primary/60 cursor-pointer"
+              >
                 <Trophy className="mr-1 h-2.5 w-2.5" />
                 {leagueName}
               </Badge>
@@ -243,7 +273,16 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
                 </Badge>
               )}
 
-              <Badge variant="league" className="text-[11px]">
+              <Badge
+                variant="league"
+                role="button"
+                tabIndex={0}
+                data-testid="match-tile-league-badge"
+                title="Liga-Dashboard & Tabelle öffnen"
+                onClick={handleNavigateToLeague}
+                onKeyDown={handleLeagueKeyDown}
+                className="text-[11px] hover:border-primary/60 cursor-pointer"
+              >
                 <Trophy className="mr-1 h-3 w-3" />
                 {leagueName}
               </Badge>

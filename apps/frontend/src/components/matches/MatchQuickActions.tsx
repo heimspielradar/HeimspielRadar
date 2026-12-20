@@ -76,6 +76,30 @@ export const MatchQuickActions: React.FC<MatchQuickActionsProps> = ({
     }
   };
 
+  const handleOpenStandings = (e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    if (typeof window !== 'undefined' && match.leagueId > 0) {
+      window.history.pushState({}, '', `/leagues/${match.leagueId}`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
+  };
+
+  const handleOpenBoxscore = (e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    if (typeof window !== 'undefined') {
+      window.history.pushState({}, '', `/matches/${match.id}#boxscore`);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+
+      const el = document.getElementById('boxscore');
+
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+  };
+
   return (
     <div
       role="toolbar"
@@ -130,32 +154,34 @@ export const MatchQuickActions: React.FC<MatchQuickActionsProps> = ({
         <FileText className={iconSizeClass} />
       </a>
 
-      {/* 3. DBB Boxscore */}
-      <a
-        href={links.dbbBoxscoreUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={
-          isFinished
-            ? 'DBB Boxscore & Spielerstatistiken'
-            : 'Statistiken nach Spielbeginn verfügbar'
-        }
-        aria-label={
-          isFinished
-            ? 'DBB Boxscore & Spielerstatistiken öffnen'
-            : 'DBB Boxscore (Statistiken nach Spielbeginn verfügbar)'
-        }
-        data-action="boxscore"
-        onClick={stopPropagation}
-        onKeyDown={stopPropagation}
-        className={`${baseButtonClass} ${
-          isFinished
-            ? 'border border-primary/40 bg-primary/10 text-primary font-semibold hover:bg-primary/20'
-            : 'border border-transparent text-muted-foreground/50 hover:bg-muted/40 hover:text-muted-foreground'
-        }`}
-      >
-        <BarChart3 className={iconSizeClass} />
-      </a>
+      {/* 3. Boxscore & Spielstatistiken (intern bei beendeten Spielen, sonst DBB) */}
+      {isFinished ? (
+        <button
+          type="button"
+          title="Boxscore & Spielstatistiken öffnen"
+          aria-label="Boxscore & Spielstatistiken öffnen"
+          data-action="boxscore"
+          onClick={handleOpenBoxscore}
+          onKeyDown={stopPropagation}
+          className={`${baseButtonClass} border border-primary/40 bg-primary/10 text-primary font-semibold hover:bg-primary/20 cursor-pointer`}
+        >
+          <BarChart3 className={iconSizeClass} />
+        </button>
+      ) : (
+        <a
+          href={links.dbbBoxscoreUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Statistiken nach Spielbeginn verfügbar"
+          aria-label="DBB Boxscore (Statistiken nach Spielbeginn verfügbar)"
+          data-action="boxscore"
+          onClick={stopPropagation}
+          onKeyDown={stopPropagation}
+          className={`${baseButtonClass} border border-transparent text-muted-foreground/50 hover:bg-muted/40 hover:text-muted-foreground`}
+        >
+          <BarChart3 className={iconSizeClass} />
+        </a>
+      )}
 
       {/* 4. DBB Live Play-by-Play */}
       <a
@@ -184,30 +210,28 @@ export const MatchQuickActions: React.FC<MatchQuickActionsProps> = ({
         <Activity className={iconSizeClass} />
       </a>
 
-      {/* 5. DBB Ligatabelle & Spielplan */}
-      {links.dbbStandingsUrl ? (
-        <a
-          href={links.dbbStandingsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="DBB Tabelle & Spielplan"
-          aria-label="DBB Tabelle öffnen"
+      {/* 5. Interne Ligatabelle & Stats */}
+      {match.leagueId > 0 ? (
+        <button
+          type="button"
+          title="Ligatabelle & Stats öffnen"
+          aria-label="Ligatabelle & Stats öffnen"
           data-action="standings"
-          onClick={stopPropagation}
+          onClick={handleOpenStandings}
           onKeyDown={stopPropagation}
-          className={`${baseButtonClass} ${
+          className={`${baseButtonClass} cursor-pointer ${
             !isFinished
               ? 'border border-border/70 text-foreground hover:bg-primary/10 hover:text-primary'
               : 'border border-transparent text-muted-foreground hover:bg-muted/50 hover:text-foreground'
           }`}
         >
           <Trophy className={iconSizeClass} />
-        </a>
+        </button>
       ) : (
         <span
           aria-disabled="true"
           title="Keine Ligatabelle verfügbar"
-          aria-label="DBB Tabelle nicht verfügbar"
+          aria-label="Ligatabelle nicht verfügbar"
           data-action="standings-disabled"
           onClick={stopPropagation}
           className={`${baseButtonClass} border border-border/30 opacity-40 cursor-not-allowed text-muted-foreground`}

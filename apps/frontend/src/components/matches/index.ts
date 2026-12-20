@@ -10,6 +10,10 @@ export * from './VenueModal';
 
 export * from './MatchDetailView';
 
+export * from './MatchStatsSection';
+
+export * from './MatchPreGamePreview';
+
 export * from './KioskInfoBadges';
 
 export * from './KioskSubmissionModal';
