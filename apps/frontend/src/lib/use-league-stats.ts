@@ -1,6 +1,7 @@
 import * as React from 'react';
 import {
   calculateDistanceKm,
+  computeMatchPrediction,
   type BoxscoreSyncQueueStatus,
   type CrossTableCell,
   type FormResult,
@@ -2225,10 +2226,39 @@ function buildSampleMatchStats(
     },
   ];
 
+  const homeSplitStanding = dashboard.standings.home.find(
+    (row) => row.teamId === homeTeam.id,
+  );
+
+  const guestAwaySplitStanding = dashboard.standings.away.find(
+    (row) => row.teamId === guestTeam.id,
+  );
+
+  const prediction = computeMatchPrediction({
+    home: homeInfo,
+    guest: guestInfo,
+    homeSplit: homeSplitStanding
+      ? {
+          games: homeSplitStanding.games,
+          wins: homeSplitStanding.wins,
+          losses: homeSplitStanding.losses,
+        }
+      : null,
+    guestAwaySplit: guestAwaySplitStanding
+      ? {
+          games: guestAwaySplitStanding.games,
+          wins: guestAwaySplitStanding.wins,
+          losses: guestAwaySplitStanding.losses,
+        }
+      : null,
+    h2hMeetings,
+  });
+
   const preGamePreview: MatchPreGamePreview = {
     home: homeInfo,
     guest: guestInfo,
     h2hMeetings,
+    prediction,
   };
 
   return {

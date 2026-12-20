@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { aliasedTable, and, asc, eq } from 'drizzle-orm';
 import {
+  computeMatchPrediction,
   LeagueBoxscoreStatusResponse,
   LeagueDashboardResponse,
   LeaguePlayersQuery,
@@ -1216,8 +1217,11 @@ export class PlayerStatsService {
     guestTeam: ResolvedTeam,
     dashboard: LeagueDashboardResponse
   ): MatchPreGamePreview {
-    const findStanding = (team: ResolvedTeam): StandingsRow | null =>
-      dashboard.standings.overall.find(
+    const findStanding = (
+      team: ResolvedTeam,
+      rows: StandingsRow[]
+    ): StandingsRow | null =>
+      rows.find(
         (row) =>
           row.teamId === team.id ||
           (team.dbbId > 0 && row.teamDbbId === team.dbbId)
@@ -1297,10 +1301,48 @@ export class PlayerStatsService {
         };
       });
 
-    return {
-      home: toPreviewInfo(homeTeam, findStanding(homeTeam)),
-      guest: toPreviewInfo(guestTeam, findStanding(guestTeam)),
+    const home = toPreviewInfo(
+      homeTeam,
+      findStanding(homeTeam, dashboard.standings.overall)
+    );
+
+    const guest = toPreviewInfo(
+      guestTeam,
+      findStanding(guestTeam, dashboard.standings.overall)
+    );
+
+    const homeSplitRow = findStanding(homeTeam, dashboard.standings.home);
+
+    const guestAwaySplitRow = findStanding(
+      guestTeam,
+      dashboard.standings.away
+    );
+
+    const prediction = computeMatchPrediction({
+      home,
+      guest,
+      homeSplit: homeSplitRow
+        ? {
+            games: homeSplitRow.games,
+            wins: homeSplitRow.wins,
+            losses: homeSplitRow.losses,
+          }
+        : null,
+      guestAwaySplit: guestAwaySplitRow
+        ? {
+            games: guestAwaySplitRow.games,
+            wins: guestAwaySplitRow.wins,
+            losses: guestAwaySplitRow.losses,
+          }
+        : null,
       h2hMeetings,
+    });
+
+    return {
+      home,
+      guest,
+      h2hMeetings,
+      prediction,
     };
   }
 

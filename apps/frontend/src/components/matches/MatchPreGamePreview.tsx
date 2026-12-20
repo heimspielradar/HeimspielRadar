@@ -3,13 +3,15 @@ import {
   Flame,
   History,
   Loader2,
+  Sparkles,
   Trophy,
 } from 'lucide-react';
-import type {
-  FormResult,
-  Match,
-  MatchStatsResponse,
-  MatchTeamPreviewInfo,
+import {
+  computeMatchPrediction,
+  type FormResult,
+  type Match,
+  type MatchStatsResponse,
+  type MatchTeamPreviewInfo,
 } from '@sundayleague/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -166,14 +168,43 @@ export function MatchPreGamePreview({
   }
 
   const { home, guest, h2hMeetings } = preview;
-  const totalWinRate = home.winRatePct + guest.winRatePct;
 
-  const homeBarWidth =
-    totalWinRate > 0 ? Math.round((home.winRatePct / totalWinRate) * 100) : 50;
+  const prediction =
+    preview.prediction ??
+    computeMatchPrediction({
+      home,
+      guest,
+      h2hMeetings,
+    });
 
-  const guestBarWidth = 100 - homeBarWidth;
+  const favoriteTeamName =
+    prediction.favorite === 'home'
+      ? home.shortName || home.teamName
+      : prediction.favorite === 'guest'
+        ? guest.shortName || guest.teamName
+        : null;
+
+  const favoriteBadgeLabel =
+    prediction.favorite === 'even'
+      ? 'Ausgeglichenes Duell'
+      : `Favorit: ${favoriteTeamName} (${prediction.favorite === 'home' ? prediction.homeWinPct : prediction.guestWinPct}%)`;
+
+  const favoriteBadgeClass =
+    prediction.favorite === 'home'
+      ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+      : prediction.favorite === 'guest'
+        ? 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300'
+        : 'border-border bg-muted/40 text-muted-foreground';
 
   const kpiRows = [
+    {
+      key: 'winRate',
+      label: 'Siegquote Saison',
+      homeDisplay: `${home.winRatePct.toFixed(0)}%`,
+      guestDisplay: `${guest.winRatePct.toFixed(0)}%`,
+      homeBetter: home.winRatePct >= guest.winRatePct,
+      guestBetter: guest.winRatePct >= home.winRatePct,
+    },
     {
       key: 'ppg',
       label: 'Punkte / Spiel (PPG)',
@@ -249,30 +280,74 @@ export function MatchPreGamePreview({
           />
         </div>
 
-        {/* Season Win-Rate Comparison Bar */}
-        <div className="space-y-1.5 border-t border-border/50 pt-4">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-              {home.winRatePct.toFixed(0)}%
+        {/* Favorite Prediction & Reasoning */}
+        <div
+          data-testid="match-prediction"
+          className="space-y-3 border-t border-border/50 pt-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span>Siegeschance (Prognose)</span>
             </span>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Siegquote Saison
-            </span>
-            <span className="font-mono font-bold text-orange-600 dark:text-orange-400">
-              {guest.winRatePct.toFixed(0)}%
-            </span>
+
+            <Badge
+              variant="outline"
+              data-testid="match-favorite-badge"
+              className={`font-mono text-[10px] font-bold ${favoriteBadgeClass}`}
+            >
+              {favoriteBadgeLabel}
+            </Badge>
           </div>
 
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted/60 gap-0.5">
-            <div
-              className="h-full rounded-l-full bg-emerald-500 transition-all"
-              style={{ width: `${homeBarWidth}%` }}
-            />
-            <div
-              className="h-full rounded-r-full bg-orange-500 transition-all"
-              style={{ width: `${guestBarWidth}%` }}
-            />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-mono text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
+                {prediction.homeWinPct}%
+              </span>
+              <span className="font-mono text-sm font-extrabold text-orange-600 dark:text-orange-400">
+                {prediction.guestWinPct}%
+              </span>
+            </div>
+
+            <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-muted/60 gap-0.5">
+              <div
+                className="h-full rounded-l-full bg-emerald-500 transition-all"
+                style={{ width: `${prediction.homeWinPct}%` }}
+              />
+              <div
+                className="h-full rounded-r-full bg-orange-500 transition-all"
+                style={{ width: `${prediction.guestWinPct}%` }}
+              />
+            </div>
           </div>
+
+          {prediction.reasons.length > 0 && (
+            <div className="rounded-xl bg-muted/30 px-3 py-2.5 space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                Warum?
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {prediction.reasons.map((reason) => {
+                  const pillClass =
+                    reason.favors === 'home'
+                      ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300'
+                      : reason.favors === 'guest'
+                        ? 'border-orange-500/35 bg-orange-500/10 text-orange-800 dark:text-orange-300'
+                        : 'border-border/70 bg-background/80 text-muted-foreground';
+
+                  return (
+                    <span
+                      key={reason.key}
+                      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-medium ${pillClass}`}
+                    >
+                      {reason.label}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* PPG / OPPG / Diff KPI Rows */}
