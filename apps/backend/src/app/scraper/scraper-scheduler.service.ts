@@ -26,6 +26,9 @@ export { getActiveVerbaende, type VerbandInfo };
 const CRON_DEEP_SCHEDULE = process.env['CRON_DEEP_SCHEDULE'] || '0 2 * * 2';
 const CRON_DELTA_SCHEDULE = process.env['CRON_DELTA_SCHEDULE'] || '0 5,18 * * *';
 
+const CRON_MATCHDAY_PUSH_SCHEDULE =
+  process.env['CRON_MATCHDAY_PUSH_SCHEDULE'] || '*/30 12-23 * * *';
+
 @Injectable()
 export class ScraperSchedulerService {
   private readonly logger = new Logger(ScraperSchedulerService.name);
@@ -167,6 +170,46 @@ export class ScraperSchedulerService {
    */
   async handleWeekendMatchSync(): Promise<void> {
     return this.handleDailyDeltaSync();
+  }
+
+  /**
+   * Targeted Matchday Push Sync: Refreshes leagues of teams with active auto-push subscriptions
+   * every 30 minutes between 12:00 and 23:30 Europe/Berlin so results and short-notice
+   * reschedules trigger notifications promptly without hammering all 295+ leagues.
+   */
+  @Cron(CRON_MATCHDAY_PUSH_SCHEDULE, {
+    name: 'subscribed-teams-matchday-sync',
+    timeZone: 'Europe/Berlin',
+  })
+  async handleSubscribedTeamsSync(): Promise<void> {
+    if (this.isCronDisabled()) {
+      return;
+    }
+
+    if (this.isSyncRunning || this.scraperService.isSyncActive()) {
+      this.logger.debug(
+        'Subscribed-teams matchday sync skipped because another sync is currently active.'
+      );
+
+      return;
+    }
+
+    this.isSyncRunning = true;
+
+    try {
+      const summary = await this.scraperService.syncSubscribedTeamLeagues();
+
+      if (summary.leaguesSynced > 0 || summary.failedLeagues > 0) {
+        this.logger.log(
+          `Subscribed-teams matchday sync completed: ${summary.leaguesSynced} leagues synced ` +
+            `(${summary.failedLeagues} failed), ${summary.syncedMatches} matches checked.`
+        );
+      }
+    } catch (error) {
+      this.logger.error('Subscribed-teams matchday sync failed:', error);
+    } finally {
+      this.isSyncRunning = false;
+    }
   }
 
   /**

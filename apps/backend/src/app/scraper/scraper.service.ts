@@ -23,6 +23,7 @@ import {
   syncFailures,
   syncRuns,
   systemSettings,
+  teamPushSubscriptions,
   teams,
   venues,
 } from '../database/schema';
@@ -2344,5 +2345,80 @@ export class ScraperService {
       errorMessage,
       createdAt: startedAt,
     };
+  }
+
+  /**
+   * Lightweight targeted sync for leagues containing at least one team with an active
+   * auto-push subscription and remaining unfinished matches. Uses full spielplan sync
+   * so both matchday results and rescheduled ("vorverlegte") games trigger pushes promptly.
+   */
+  async syncSubscribedTeamLeagues(): Promise<{
+    leaguesSynced: number;
+    failedLeagues: number;
+    syncedMatches: number;
+  }> {
+    if (!this.db) {
+      return { leaguesSynced: 0, failedLeagues: 0, syncedMatches: 0 };
+    }
+
+    const subRows = await this.db
+      .select({ teamId: teamPushSubscriptions.teamId })
+      .from(teamPushSubscriptions);
+
+    const subscribedTeamIds = [...new Set(subRows.map((row) => row.teamId))];
+
+    if (subscribedTeamIds.length === 0) {
+      return { leaguesSynced: 0, failedLeagues: 0, syncedMatches: 0 };
+    }
+
+    const openMatchLeagues = await this.db
+      .select({ leagueId: matches.leagueId })
+      .from(matches)
+      .where(
+        and(
+          isNull(matches.result),
+          or(
+            inArray(matches.homeTeamId, subscribedTeamIds),
+            inArray(matches.guestTeamId, subscribedTeamIds),
+          ),
+        ),
+      );
+
+    const leagueIds = [...new Set(openMatchLeagues.map((row) => row.leagueId))];
+
+    if (leagueIds.length === 0) {
+      return { leaguesSynced: 0, failedLeagues: 0, syncedMatches: 0 };
+    }
+
+    const targetLeagues = await this.db
+      .select({
+        dbbId: leagues.dbbId,
+        name: leagues.name,
+      })
+      .from(leagues)
+      .where(inArray(leagues.id, leagueIds));
+
+    let leaguesSynced = 0;
+    let failedLeagues = 0;
+    let syncedMatches = 0;
+
+    for (const league of targetLeagues) {
+      try {
+        const res = await this.syncLeague(league.dbbId, {
+          leagueName: league.name,
+        });
+
+        leaguesSynced += 1;
+        syncedMatches += res.syncedMatches;
+      } catch (err) {
+        failedLeagues += 1;
+        this.logger.warn(
+          `Subscribed-team matchday sync failed for league ${league.dbbId} ("${league.name}"):`,
+          err,
+        );
+      }
+    }
+
+    return { leaguesSynced, failedLeagues, syncedMatches };
   }
 }

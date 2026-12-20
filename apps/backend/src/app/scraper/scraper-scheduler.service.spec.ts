@@ -10,12 +10,27 @@ import { ScraperService } from './scraper.service';
 
 class FakeScraperService {
   executeAuditedSyncCallCount = 0;
+  syncSubscribedTeamLeaguesCallCount = 0;
   lastAuditedParams?: { type: string; target: string };
   isSyncRunning = false;
   shouldThrowError = false;
 
   isSyncActive(): boolean {
     return this.isSyncRunning;
+  }
+
+  async syncSubscribedTeamLeagues() {
+    this.syncSubscribedTeamLeaguesCallCount++;
+
+    if (this.shouldThrowError) {
+      throw new Error('Subscribed teams sync failed');
+    }
+
+    return {
+      leaguesSynced: 2,
+      failedLeagues: 0,
+      syncedMatches: 40,
+    };
   }
 
   async executeAuditedSync(params: {
@@ -274,6 +289,37 @@ describe('ScraperSchedulerService', () => {
         mockBoxscoreSyncService.enqueueTrackedLeaguesBoxscoreSync
       ).toHaveBeenCalledTimes(1);
       expect(schedulerWithBoxscores.isRunning).toBe(false);
+    });
+  });
+
+  describe('handleSubscribedTeamsSync', () => {
+    it('triggers targeted sync for subscribed team leagues when cron is enabled', async () => {
+      delete process.env['DISABLE_CRON'];
+
+      await scheduler.handleSubscribedTeamsSync();
+
+      expect(fakeScraperService.syncSubscribedTeamLeaguesCallCount).toBe(1);
+      expect(scheduler.isRunning).toBe(false);
+    });
+
+    it('skips subscribed teams sync when cron is disabled or another sync is active', async () => {
+      process.env['DISABLE_CRON'] = 'true';
+      await scheduler.handleSubscribedTeamsSync();
+      expect(fakeScraperService.syncSubscribedTeamLeaguesCallCount).toBe(0);
+
+      delete process.env['DISABLE_CRON'];
+      fakeScraperService.isSyncRunning = true;
+      await scheduler.handleSubscribedTeamsSync();
+      expect(fakeScraperService.syncSubscribedTeamLeaguesCallCount).toBe(0);
+    });
+
+    it('handles errors gracefully and resets isRunning', async () => {
+      delete process.env['DISABLE_CRON'];
+      fakeScraperService.shouldThrowError = true;
+
+      await expect(scheduler.handleSubscribedTeamsSync()).resolves.toBeUndefined();
+      expect(fakeScraperService.syncSubscribedTeamLeaguesCallCount).toBe(1);
+      expect(scheduler.isRunning).toBe(false);
     });
   });
 
