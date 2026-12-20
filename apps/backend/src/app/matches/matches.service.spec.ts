@@ -3,6 +3,7 @@ import { SQL } from 'drizzle-orm';
 import { PgDialect, PgTable } from 'drizzle-orm/pg-core';
 import { DRIZZLE_DB } from '../database/database.module';
 import { LeagueRawData, leagues, teams } from '../database/schema';
+import { LeagueStatsService } from './league-stats.service';
 import { LeaguesController } from './leagues.controller';
 import { MatchesController } from './matches.controller';
 import { MatchesService, RelationalMatchRow } from './matches.service';
@@ -275,6 +276,7 @@ describe('MatchesService', () => {
       controllers: [MatchesController, LeaguesController],
       providers: [
         MatchesService,
+        LeagueStatsService,
         {
           provide: DRIZZLE_DB,
           useValue: inMemoryDb,

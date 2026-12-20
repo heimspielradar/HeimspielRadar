@@ -144,6 +144,37 @@ export class ScraperService {
   }
 
   /**
+   * Extracts a normalized standings entries array from persisted rawData.tabelle
+   * (supporting both direct array and legacy { entries: [...] } wrapper).
+   */
+  private extractTabelleEntries(
+    rawData: LeagueRawData | null | undefined
+  ): DbbTabelleEntry[] | undefined {
+    const rawTabelle = rawData?.tabelle;
+
+    if (Array.isArray(rawTabelle)) {
+      // SAFETY: rawData.tabelle stores DbbTabelleEntry[] when saved as an array
+      return rawTabelle as DbbTabelleEntry[];
+    }
+
+    if (
+      rawTabelle !== null &&
+      rawTabelle !== undefined &&
+      'entries' in Object(rawTabelle)
+    ) {
+      // SAFETY: Legacy rawData.tabelle wrapper conforms to { entries?: DbbTabelleEntry[] }
+      const entries = (rawTabelle as { entries?: unknown }).entries;
+
+      if (Array.isArray(entries)) {
+        // SAFETY: Validated entries is an array of DbbTabelleEntry items
+        return entries as DbbTabelleEntry[];
+      }
+    }
+
+    return undefined;
+  }
+
+  /**
    * Preview a league's schedule directly from DBB without saving to the database.
    */
   async previewLeague(ligaId: number) {
@@ -196,7 +227,31 @@ export class ScraperService {
 
       leagueName = this.resolveLeagueName(ligaData, options?.leagueName);
 
-      // 1. Upsert League
+      // 1. Upsert League (preserving any existing rawData.tabelle standings)
+      const [existingLeague] = await db
+        .select({
+          id: leagues.id,
+          dbbId: leagues.dbbId,
+          rawData: leagues.rawData,
+        })
+        .from(leagues)
+        .where(eq(leagues.dbbId, ligaData.ligaId))
+        .limit(1);
+
+      const existingTabelle =
+        existingLeague && existingLeague.dbbId === ligaData.ligaId
+          ? this.extractTabelleEntries(existingLeague.rawData)
+          : undefined;
+
+      const leagueRawData: LeagueRawData = {
+        ...ligaData,
+        liganame: ligaData.liganame ?? undefined,
+      };
+
+      if (existingTabelle !== undefined) {
+        leagueRawData.tabelle = existingTabelle;
+      }
+
       const [dbLeague] = await db
         .insert(leagues)
         .values({
@@ -208,7 +263,7 @@ export class ScraperService {
           skName: ligaData.skName || null,
           akName: ligaData.akName || null,
           geschlecht: ligaData.geschlecht || null,
-          rawData: ligaData,
+          rawData: leagueRawData,
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -219,7 +274,10 @@ export class ScraperService {
             skName: ligaData.skName || null,
             akName: ligaData.akName || null,
             geschlecht: ligaData.geschlecht || null,
-            rawData: ligaData,
+            rawData:
+              existingTabelle !== undefined
+                ? leagueRawData
+                : sql<LeagueRawData>`coalesce(${leagues.rawData}, '{}'::jsonb) || ${JSON.stringify(leagueRawData)}::jsonb`,
             updatedAt: new Date(),
           },
         })
@@ -273,25 +331,27 @@ export class ScraperService {
         }
       }
 
-      // 3. Preload Existing Matches for this League to detect known venues and finished results
+      // 3. Preload Existing Matches for this League to detect known venues and confirmed results
       const existingLeagueMatches = await db
         .select({
           id: matches.id,
           venueId: matches.venueId,
           result: matches.result,
+          confirmed: matches.confirmed,
         })
         .from(matches)
         .where(eq(matches.leagueId, dbLeague.id));
 
       const existingMatchMap = new Map<
         number,
-        { venueId: number | null; result: string | null }
+        { venueId: number | null; result: string | null; confirmed: boolean }
       >();
 
       for (const em of existingLeagueMatches) {
         existingMatchMap.set(em.id, {
           venueId: em.venueId,
           result: em.result ?? null,
+          confirmed: Boolean(em.confirmed),
         });
       }
 
@@ -338,7 +398,8 @@ export class ScraperService {
           if (
             existingMatch &&
             existingMatch.result !== null &&
-            existingMatch.result.trim() !== ''
+            existingMatch.result.trim() !== '' &&
+            existingMatch.confirmed === true
           ) {
             continue;
           }
@@ -776,7 +837,42 @@ export class ScraperService {
 
       leagueName = this.resolveLeagueName(ligaData, options?.leagueName);
 
-      // 1. Upsert League with Standings
+      const standingsEntries = Array.isArray(tabelle?.entries)
+        ? tabelle.entries
+        : undefined;
+
+      const [existingLeague] = await db
+        .select({
+          id: leagues.id,
+          dbbId: leagues.dbbId,
+          rawData: leagues.rawData,
+        })
+        .from(leagues)
+        .where(eq(leagues.dbbId, ligaData.ligaId))
+        .limit(1);
+
+      const existingTabelle =
+        existingLeague && existingLeague.dbbId === ligaData.ligaId
+          ? this.extractTabelleEntries(existingLeague.rawData)
+          : undefined;
+
+      const resolvedTabelle =
+        standingsEntries && standingsEntries.length > 0
+          ? standingsEntries
+          : existingTabelle !== undefined
+            ? existingTabelle
+            : standingsEntries;
+
+      const deltaRawData: LeagueRawData = {
+        ...ligaData,
+        liganame: ligaData.liganame ?? undefined,
+      };
+
+      if (resolvedTabelle !== undefined) {
+        deltaRawData.tabelle = resolvedTabelle;
+      }
+
+      // 1. Upsert League with normalized standings entries array
       const [dbLeague] = await db
         .insert(leagues)
         .values({
@@ -788,7 +884,7 @@ export class ScraperService {
           skName: ligaData.skName || null,
           akName: ligaData.akName || null,
           geschlecht: ligaData.geschlecht || null,
-          rawData: { ...ligaData, tabelle: tabelle ?? null },
+          rawData: deltaRawData,
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
@@ -799,15 +895,18 @@ export class ScraperService {
             skName: ligaData.skName || null,
             akName: ligaData.akName || null,
             geschlecht: ligaData.geschlecht || null,
-            rawData: { ...ligaData, tabelle: tabelle ?? null },
+            rawData:
+              resolvedTabelle !== undefined
+                ? deltaRawData
+                : sql<LeagueRawData>`coalesce(${leagues.rawData}, '{}'::jsonb) || ${JSON.stringify(deltaRawData)}::jsonb`,
             updatedAt: new Date(),
           },
         })
         .returning();
 
-      // 2. Ingest certified standings table if present
-      if (tabelle?.entries) {
-        await this.upsertLeagueStandings(ligaData.ligaId, tabelle.entries);
+      // 2. Ingest certified standings table entries array if present
+      if (standingsEntries && standingsEntries.length > 0) {
+        await this.upsertLeagueStandings(ligaData.ligaId, standingsEntries);
       }
 
       // 3. Collect & Batch Upsert Teams

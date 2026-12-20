@@ -3,6 +3,7 @@ import {
   DbbClientService,
   DbbCompetitionActualResponse,
   DbbLigaData,
+  DbbTeamStatisticResponse,
   DbbWamLigaResponse,
 } from './dbb-client.service';
 
@@ -203,6 +204,67 @@ describe('DbbClientService', () => {
       await expect(service.fetchCompetitionActual(9999)).rejects.toThrow(
         'Failed to fetch competition actual for league 9999: 404 Not Found'
       );
+    });
+  });
+
+  describe('fetchTeamStatistic', () => {
+    let fetchSpy: jest.SpyInstance;
+
+    beforeEach(() => {
+      fetchSpy = jest.spyOn(global, 'fetch');
+    });
+
+    afterEach(() => {
+      fetchSpy.mockRestore();
+    });
+
+    it('should query /rest/competition/teamstatistic/id/{ligaId}', async () => {
+      const mockResponse: DbbTeamStatisticResponse = {
+        status: '0',
+        data: {
+          teamStatistik: {
+            statisticEntries: [
+              {
+                pts: 640,
+                twoPoints: { made: 180 },
+                threePoints: { made: 50 },
+                onePoints: { made: 130, attempted: 180, quota: 72.2 },
+                fouls: 150,
+                eff: 610,
+                rt: 0,
+                as: 0,
+                st: 0,
+                bs: 0,
+                to: 0,
+                tableTeamEntry: {
+                  rang: 1,
+                  anzspiele: 8,
+                  team: {
+                    seasonTeamId: 101,
+                    teamname: 'SV 03 Tübingen',
+                    teamnameSmall: 'TÜB',
+                  },
+                },
+              },
+            ],
+          },
+        },
+      };
+
+      fetchSpy.mockResolvedValueOnce(
+        new Response(JSON.stringify(mockResponse), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      );
+
+      const result = await service.fetchTeamStatistic(53941);
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://www.basketball-bund.net/rest/competition/teamstatistic/id/53941',
+        expect.anything()
+      );
+      expect(result.data?.teamStatistik?.statisticEntries).toHaveLength(1);
     });
   });
 });

@@ -1,0 +1,729 @@
+import { NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { SQL } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
+import { DRIZZLE_DB } from '../database/database.module';
+import { LeagueRawData, leagues, matches } from '../database/schema';
+import {
+  DbbClientService,
+  DbbTeamStatisticResponse,
+} from '../scraper/dbb-client.service';
+import { LeagueStatsService, parseMatchScore } from './league-stats.service';
+import { LeaguesController } from './leagues.controller';
+import { MatchesService } from './matches.service';
+
+interface MockLeagueRow {
+  id: number;
+  dbbId: number;
+  name: string;
+  seasonId: number | null;
+  seasonName: string | null;
+  verbandName: string | null;
+  skName: string | null;
+  akName: string | null;
+  geschlecht: string | null;
+  rawData: LeagueRawData | null;
+  nearestDistanceKm?: number | null;
+  matchCount?: number;
+}
+
+interface MockTeamRow {
+  id: number;
+  dbbId: number;
+  name: string;
+  shortName: string | null;
+  clubId: number | null;
+}
+
+interface MockMatchJoinRow {
+  match: {
+    id: number;
+    leagueId: number;
+    matchDay: number;
+    matchNo: number | null;
+    kickoffDate: string | null;
+    kickoffTime: string | null;
+    result: string | null;
+    confirmed: boolean;
+  };
+  league: MockLeagueRow;
+  homeTeam: MockTeamRow;
+  guestTeam: MockTeamRow;
+  venue: null;
+}
+
+interface LeagueQueryState {
+  hasJoin: boolean;
+  whereClause?: SQL;
+  limitCount?: number;
+}
+
+class MockDbbClientService {
+  fetchTeamStatistic = jest.fn<Promise<DbbTeamStatisticResponse>, [number]>();
+}
+
+function collectSqlStrings(
+  clause: SQL | undefined,
+  out: string[] = []
+): string[] {
+  if (!clause || !clause.queryChunks) {
+    return out;
+  }
+
+  for (const chunk of clause.queryChunks) {
+    if (chunk === null || chunk === undefined) {
+      continue;
+    }
+
+    if (!(chunk instanceof Object)) {
+      out.push(String(chunk));
+      continue;
+    }
+
+    if ('value' in chunk && chunk.value !== undefined) {
+      if (Array.isArray(chunk.value)) {
+        for (const v of chunk.value) {
+          out.push(String(v));
+        }
+      } else {
+        out.push(String(chunk.value));
+      }
+    }
+
+    if ('queryChunks' in chunk && Array.isArray(chunk.queryChunks)) {
+      // SAFETY: Nested SQL object in queryChunks conforms to Drizzle SQL interface
+      collectSqlStrings(chunk as SQL, out);
+    }
+  }
+
+  return out;
+}
+
+class FakeLeagueStatsDb {
+  leagueRows: MockLeagueRow[] = [];
+  matchJoinRows: MockMatchJoinRow[] = [];
+  spatialLeagueRows: MockLeagueRow[] = [];
+  lastWhereFragments: string[] = [];
+  usedInnerJoinVenues = false;
+
+  select() {
+    this.usedInnerJoinVenues = false;
+
+    return {
+      from: (table: PgTable) => {
+        if (table === leagues) {
+          const state: LeagueQueryState = {
+            hasJoin: false,
+          };
+
+          const execute = () => {
+            if (state.whereClause) {
+              this.lastWhereFragments = collectSqlStrings(state.whereClause);
+            } else {
+              this.lastWhereFragments = [];
+            }
+
+            if (state.hasJoin) {
+              return Promise.resolve(this.spatialLeagueRows);
+            }
+
+            let rows = [...this.leagueRows];
+
+            if (state.whereClause) {
+              const tokens = this.lastWhereFragments;
+
+              // Filter by numeric ID/dbbId equality when findLeagueRowByIdOrDbbId queries with limit(1)
+              if (state.limitCount === 1) {
+                const numericParam = tokens
+                  .map((t) => Number(t))
+                  .find((n) => !Number.isNaN(n) && n > 0);
+
+                if (numericParam !== undefined) {
+                  const byId = rows.filter((r) => r.id === numericParam);
+                  const byDbbId = rows.filter((r) => r.dbbId === numericParam);
+
+                  rows = byId.length > 0 ? byId : byDbbId;
+                }
+              }
+            }
+
+            if (state.limitCount !== undefined) {
+              return Promise.resolve(rows.slice(0, state.limitCount));
+            }
+
+            return Promise.resolve(rows);
+          };
+
+          const chain = {
+            innerJoin: () => {
+              state.hasJoin = true;
+              this.usedInnerJoinVenues = true;
+
+              return chain;
+            },
+            where: (clause: SQL) => {
+              state.whereClause = clause;
+
+              return chain;
+            },
+            groupBy: () => chain,
+            orderBy: () => execute(),
+            limit: (n: number) => {
+              state.limitCount = n;
+
+              return execute();
+            },
+          };
+
+          return chain;
+        }
+
+        if (table === matches) {
+          const chain = {
+            innerJoin: () => chain,
+            leftJoin: () => chain,
+            where: () => chain,
+            orderBy: () => Promise.resolve(this.matchJoinRows),
+          };
+
+          return chain;
+        }
+
+        return {
+          where: () => Promise.resolve([]),
+          orderBy: () => Promise.resolve([]),
+        };
+      },
+    };
+  }
+}
+
+describe('LeagueStatsService', () => {
+  let service: LeagueStatsService;
+  let controller: LeaguesController;
+  let fakeDb: FakeLeagueStatsDb;
+  let mockDbbClient: MockDbbClientService;
+
+  const teamA: MockTeamRow = {
+    id: 1,
+    dbbId: 101,
+    name: 'SV 03 Tübingen',
+    shortName: 'TÜB',
+    clubId: 10,
+  };
+
+  const teamB: MockTeamRow = {
+    id: 2,
+    dbbId: 102,
+    name: 'TV Derendingen',
+    shortName: 'DER',
+    clubId: 20,
+  };
+
+  const teamC: MockTeamRow = {
+    id: 3,
+    dbbId: 103,
+    name: 'TSG Reutlingen',
+    shortName: 'RT',
+    clubId: 30,
+  };
+
+  const baseLeague: MockLeagueRow = {
+    id: 7,
+    dbbId: 53941,
+    name: 'Bezirksliga Herren',
+    seasonId: 2026,
+    seasonName: '2026/2027',
+    verbandName: 'Baden-Württemberg',
+    skName: 'Bezirksliga',
+    akName: 'Senioren',
+    geschlecht: 'männlich',
+    rawData: null,
+  };
+
+  const makeMatchRow = (
+    id: number,
+    matchDay: number,
+    kickoffDate: string,
+    kickoffTime: string,
+    homeTeam: MockTeamRow,
+    guestTeam: MockTeamRow,
+    result: string | null,
+    confirmed = true
+  ): MockMatchJoinRow => ({
+    match: {
+      id,
+      leagueId: baseLeague.id,
+      matchDay,
+      matchNo: id,
+      kickoffDate,
+      kickoffTime,
+      result,
+      confirmed,
+    },
+    league: baseLeague,
+    homeTeam,
+    guestTeam,
+    venue: null,
+  });
+
+  beforeEach(async () => {
+    fakeDb = new FakeLeagueStatsDb();
+    mockDbbClient = new MockDbbClientService();
+    mockDbbClient.fetchTeamStatistic.mockResolvedValue({
+      data: {
+        teamStatistik: {
+          statisticEntries: [],
+        },
+      },
+    });
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [LeaguesController],
+      providers: [
+        MatchesService,
+        LeagueStatsService,
+        {
+          provide: DRIZZLE_DB,
+          useValue: fakeDb,
+        },
+        {
+          provide: DbbClientService,
+          useValue: mockDbbClient,
+        },
+      ],
+    }).compile();
+
+    service = module.get<LeagueStatsService>(LeagueStatsService);
+    controller = module.get<LeaguesController>(LeaguesController);
+  });
+
+  describe('parseMatchScore', () => {
+    it('parses valid basketball scores and rejects unplayed or malformed values', () => {
+      expect(parseMatchScore('75:68')).toEqual({ homePts: 75, guestPts: 68 });
+      expect(parseMatchScore(' 102 : 95 ')).toEqual({
+        homePts: 102,
+        guestPts: 95,
+      });
+      expect(parseMatchScore('20:0')).toEqual({ homePts: 20, guestPts: 0 });
+      expect(parseMatchScore('0:0')).toBeNull();
+      expect(parseMatchScore('')).toBeNull();
+      expect(parseMatchScore(null)).toBeNull();
+      expect(parseMatchScore('abgesagt')).toBeNull();
+    });
+  });
+
+  describe('getLeagueDashboard', () => {
+    it('derives overall, home, and away standings, form, rankHistory, and crossTable when rawData.tabelle is absent', async () => {
+      fakeDb.leagueRows = [{ ...baseLeague, rawData: null }];
+
+      fakeDb.matchJoinRows = [
+        // Matchday 1: A beats B (80:70) -> A=2pts (+10), C=0pts (0), B=0pts (-10)
+        makeMatchRow(1001, 1, '2026-10-04', '16:00', teamA, teamB, '80:70'),
+        // Matchday 2: C beats A (90:75) -> C=2pts (+15), A=2pts (-5), B=0pts (-10)
+        makeMatchRow(1002, 2, '2026-10-11', '18:00', teamC, teamA, '90:75'),
+        // Matchday 3: B beats C (72:60) -> A=2pts (-5), B=2pts (+2), C=2pts (+3) => C #1, B #2, A #3
+        makeMatchRow(1003, 3, '2026-10-18', '17:00', teamB, teamC, '72:60'),
+        // Matchday 4 (unplayed): A vs C
+        makeMatchRow(1004, 4, '2026-10-25', '15:00', teamA, teamC, null, false),
+      ];
+
+      const dashboard = await service.getLeagueDashboard(baseLeague.id);
+
+      expect(dashboard.league.id).toBe(7);
+      expect(dashboard.dbbStandingsUrl).toBe(
+        'https://www.basketball-bund.net/static/#/liga/53941/tabelle'
+      );
+      expect(dashboard.totalMatchDays).toBe(4);
+      expect(dashboard.currentMatchDay).toBe(3);
+
+      // Overall derived standings: all 3 teams have 2 pts; sorted by diff desc: C (+3), B (+2), A (-5)
+      expect(dashboard.standings.overall.map((r) => r.teamId)).toEqual([3, 2, 1]);
+      expect(dashboard.standings.overall[0]).toMatchObject({
+        rank: 1,
+        teamId: 3,
+        games: 2,
+        wins: 1,
+        losses: 1,
+        points: 2,
+        pointsFor: 150,
+        pointsAgainst: 147,
+        diff: 3,
+        ppg: 75,
+        oppg: 73.5,
+        form: ['W', 'L'],
+      });
+
+      // Home standings: all 3 teams won their 1 home game; diff desc: C (+15), B (+12), A (+10)
+      expect(dashboard.standings.home.map((r) => r.teamId)).toEqual([3, 2, 1]);
+      expect(dashboard.standings.home[0]).toMatchObject({
+        games: 1,
+        wins: 1,
+        losses: 0,
+        diff: 15,
+        form: ['W'],
+      });
+
+      // Away standings: all 3 teams lost their 1 away game; diff desc: B (-10), C (-12), A (-15)
+      expect(dashboard.standings.away.map((r) => r.teamId)).toEqual([2, 3, 1]);
+      expect(dashboard.standings.away[0]).toMatchObject({
+        games: 1,
+        wins: 0,
+        losses: 1,
+        diff: -10,
+        form: ['L'],
+      });
+
+      // Rank history across matchDays 1, 2, 3
+      const teamCHistory = dashboard.rankHistory.find((h) => h.teamId === 3);
+      const teamAHistory = dashboard.rankHistory.find((h) => h.teamId === 1);
+
+      expect(teamCHistory?.ranks).toEqual([
+        { matchDay: 1, rank: 2 },
+        { matchDay: 2, rank: 1 },
+        { matchDay: 3, rank: 1 },
+      ]);
+      expect(teamAHistory?.ranks).toEqual([
+        { matchDay: 1, rank: 1 },
+        { matchDay: 2, rank: 2 },
+        { matchDay: 3, rank: 3 },
+      ]);
+
+      // Cross table
+      expect(dashboard.crossTable['1']['2']).toEqual([
+        {
+          matchId: 1001,
+          result: '80:70',
+          confirmed: true,
+          kickoffDate: '2026-10-04',
+          homePts: 80,
+          guestPts: 70,
+        },
+      ]);
+      expect(dashboard.crossTable['1']['3']).toEqual([
+        {
+          matchId: 1004,
+          result: null,
+          confirmed: false,
+          kickoffDate: '2026-10-25',
+          homePts: null,
+          guestPts: null,
+        },
+      ]);
+    });
+
+    it('uses official rawData.tabelle and enriches rows with ppg, oppg, and last-5 chronological form', async () => {
+      fakeDb.leagueRows = [
+        {
+          ...baseLeague,
+          rawData: {
+            tabelle: [
+              {
+                rang: 1,
+                team: { seasonTeamId: 101, teamname: 'SV 03 Tübingen' },
+                anzspiele: 6,
+                anzGewinnpunkte: 10,
+                s: 5,
+                n: 1,
+                koerbe: 480,
+                gegenKoerbe: 420,
+                korbdiff: 60,
+              },
+              {
+                rang: 2,
+                team: { teamname: 'TV Derendingen' }, // tests case-insensitive name match fallback
+                anzspiele: 6,
+                s: 1,
+                n: 5,
+                koerbe: 420,
+                gegenKoerbe: 480,
+                korbdiff: -60,
+              },
+            ],
+          },
+        },
+      ];
+
+      // 6 played matches between A and B so form slices to last 5 (oldest to newest)
+      fakeDb.matchJoinRows = [
+        makeMatchRow(1, 1, '2026-10-01', '18:00', teamA, teamB, '60:70'), // A: L (dropped from last 5)
+        makeMatchRow(2, 2, '2026-10-08', '18:00', teamA, teamB, '80:70'), // A: W
+        makeMatchRow(3, 3, '2026-10-15', '18:00', teamB, teamA, '65:75'), // A: W
+        makeMatchRow(4, 4, '2026-10-22', '18:00', teamA, teamB, '85:70'), // A: W
+        makeMatchRow(5, 5, '2026-10-29', '18:00', teamB, teamA, '72:70'), // A: L
+        makeMatchRow(6, 6, '2026-11-05', '18:00', teamA, teamB, '90:70'), // A: W
+      ];
+
+      const dashboard = await service.getLeagueDashboard(baseLeague.id);
+
+      expect(dashboard.standings.overall).toHaveLength(2);
+      expect(dashboard.standings.overall[0]).toMatchObject({
+        rank: 1,
+        teamId: 1,
+        teamDbbId: 101,
+        points: 10,
+        ppg: 80,
+        oppg: 70,
+        form: ['W', 'W', 'W', 'L', 'W'],
+      });
+      expect(dashboard.standings.overall[1]).toMatchObject({
+        rank: 2,
+        teamId: 2,
+        teamDbbId: 102,
+        points: 2,
+        ppg: 70,
+        oppg: 80,
+        form: ['L', 'L', 'L', 'W', 'L'],
+      });
+    });
+
+    it('caches DBB team statistics for 45 minutes and detects full scouting stats', async () => {
+      fakeDb.leagueRows = [{ ...baseLeague }];
+      fakeDb.matchJoinRows = [
+        makeMatchRow(1001, 1, '2026-10-04', '16:00', teamA, teamB, '80:70'),
+      ];
+
+      mockDbbClient.fetchTeamStatistic.mockResolvedValue({
+        data: {
+          teamStatistik: {
+            statisticEntries: [
+              {
+                pts: 800,
+                twoPoints: { made: 220 },
+                threePoints: { made: 70 },
+                onePoints: { made: 150, attempted: 200, quota: 75.0 },
+                fouls: 180,
+                eff: 920,
+                rt: 380,
+                as: 160,
+                st: 90,
+                bs: 30,
+                to: 120,
+                tableTeamEntry: {
+                  rang: 1,
+                  anzspiele: 10,
+                  team: {
+                    seasonTeamId: 101,
+                    teamname: 'SV 03 Tübingen',
+                    teamnameSmall: 'TÜB',
+                  },
+                },
+              },
+            ],
+          },
+        },
+      });
+
+      const first = await service.getLeagueDashboard(baseLeague.id);
+      const second = await service.getLeagueDashboard(baseLeague.id);
+
+      expect(mockDbbClient.fetchTeamStatistic).toHaveBeenCalledTimes(1);
+      expect(mockDbbClient.fetchTeamStatistic).toHaveBeenCalledWith(53941);
+      expect(first.hasFullScouting).toBe(true);
+      expect(first.teamStats[0]).toMatchObject({
+        teamId: 1,
+        teamDbbId: 101,
+        games: 10,
+        ftPct: 75,
+        foulsPg: 18,
+        effPg: 92,
+        hasFullScouting: true,
+        rpg: 38,
+        apg: 16,
+        spg: 9,
+        bpg: 3,
+        tpg: 12,
+      });
+      expect(first.averages).toMatchObject({
+        ftPct: 75,
+        threePg: 7,
+        foulsPg: 18,
+        rpg: 38,
+        apg: 16,
+        spg: 9,
+      });
+      expect(second.teamStats).toEqual(first.teamStats);
+    });
+
+    it('gracefully falls back to empty teamStats when DBB teamstatistic API throws', async () => {
+      fakeDb.leagueRows = [{ ...baseLeague }];
+      fakeDb.matchJoinRows = [
+        makeMatchRow(1001, 1, '2026-10-04', '16:00', teamA, teamB, '80:70'),
+      ];
+      mockDbbClient.fetchTeamStatistic.mockRejectedValue(
+        new Error('DBB upstream 503')
+      );
+
+      const dashboard = await service.getLeagueDashboard(baseLeague.id);
+
+      expect(dashboard.teamStats).toEqual([]);
+      expect(dashboard.hasFullScouting).toBe(false);
+      expect(dashboard.averages.rpg).toBeUndefined();
+    });
+
+    it('supports fallback lookup by dbbId and throws NotFoundException for unknown league', async () => {
+      fakeDb.leagueRows = [{ ...baseLeague }];
+      fakeDb.matchJoinRows = [];
+
+      const byDbbId = await service.getLeagueDashboard(53941);
+
+      expect(byDbbId.league.id).toBe(7);
+
+      await expect(service.getLeagueDashboard(999999)).rejects.toThrow(
+        NotFoundException
+      );
+    });
+  });
+
+  describe('getTeamDetail', () => {
+    it('returns filtered team matches, chronological margins, standings, and shooting stats', async () => {
+      fakeDb.leagueRows = [{ ...baseLeague }];
+      fakeDb.matchJoinRows = [
+        makeMatchRow(1001, 1, '2026-10-04', '16:00', teamA, teamB, '80:70'),
+        makeMatchRow(1002, 2, '2026-10-11', '18:00', teamC, teamA, '90:75'),
+        makeMatchRow(1003, 3, '2026-10-18', '17:00', teamB, teamC, '72:60'),
+        makeMatchRow(1004, 4, '2026-10-25', '15:00', teamA, teamC, null, false),
+      ];
+
+      mockDbbClient.fetchTeamStatistic.mockResolvedValue({
+        data: {
+          teamStatistik: {
+            statisticEntries: [
+              {
+                pts: 155,
+                twoPoints: { made: 45 },
+                threePoints: { made: 15 },
+                onePoints: { made: 20, attempted: 25, quota: 80 },
+                fouls: 32,
+                eff: 160,
+                rt: 0,
+                as: 0,
+                st: 0,
+                bs: 0,
+                to: 0,
+                tableTeamEntry: {
+                  rang: 3,
+                  anzspiele: 2,
+                  team: {
+                    seasonTeamId: 101,
+                    teamname: 'SV 03 Tübingen',
+                    teamnameSmall: 'TÜB',
+                  },
+                },
+              },
+            ],
+          },
+        },
+      });
+
+      const detail = await controller.getTeamDetail(baseLeague.id, teamA.id);
+
+      expect(detail.team).toEqual({
+        id: 1,
+        dbbId: 101,
+        name: 'SV 03 Tübingen',
+        shortName: 'TÜB',
+        clubId: 10,
+      });
+      expect(detail.matches.map((m) => m.id)).toEqual([1001, 1002, 1004]);
+      expect(detail.margins).toEqual([
+        {
+          matchId: 1001,
+          matchDay: 1,
+          kickoffDate: '2026-10-04',
+          opponentTeamId: 2,
+          opponentName: 'TV Derendingen',
+          opponentShortName: 'DER',
+          isHome: true,
+          ptsFor: 80,
+          ptsAgainst: 70,
+          margin: 10,
+          result: 'W',
+        },
+        {
+          matchId: 1002,
+          matchDay: 2,
+          kickoffDate: '2026-10-11',
+          opponentTeamId: 3,
+          opponentName: 'TSG Reutlingen',
+          opponentShortName: 'RT',
+          isHome: false,
+          ptsFor: 75,
+          ptsAgainst: 90,
+          margin: -15,
+          result: 'L',
+        },
+      ]);
+      expect(detail.standing?.teamId).toBe(1);
+      expect(detail.homeStanding?.wins).toBe(1);
+      expect(detail.awayStanding?.losses).toBe(1);
+      expect(detail.shootingStats?.ftPct).toBe(80);
+      expect(detail.hasFullScouting).toBe(false);
+    });
+
+    it('throws NotFoundException when team does not belong to the league', async () => {
+      fakeDb.leagueRows = [{ ...baseLeague }];
+      fakeDb.matchJoinRows = [
+        makeMatchRow(1001, 1, '2026-10-04', '16:00', teamA, teamB, '80:70'),
+      ];
+
+      await expect(service.getTeamDetail(baseLeague.id, 9999)).rejects.toThrow(
+        NotFoundException
+      );
+    });
+  });
+
+  describe('findLeagues', () => {
+    it('returns all leagues alphabetically when called with no filters', async () => {
+      fakeDb.leagueRows = [
+        baseLeague,
+        {
+          ...baseLeague,
+          id: 8,
+          dbbId: 53942,
+          name: 'Oberliga Damen',
+        },
+      ];
+
+      const result = await controller.getLeagues();
+
+      expect(result).toHaveLength(2);
+      expect(result[0].name).toBe('Bezirksliga Herren');
+      expect(result[1].name).toBe('Oberliga Damen');
+    });
+
+    it('builds tokenized text search conditions matching league metadata and teams', async () => {
+      fakeDb.leagueRows = [baseLeague];
+
+      const result = await controller.getLeagues('Tübingen Bezirksliga');
+
+      expect(result).toHaveLength(1);
+      expect(fakeDb.lastWhereFragments.join(' ')).toContain('%Tübingen%');
+      expect(fakeDb.lastWhereFragments.join(' ')).toContain('%Bezirksliga%');
+      expect(fakeDb.lastWhereFragments.join(' ')).toContain('EXISTS');
+    });
+
+    it('queries spatial leagues with PostGIS ST_DWithin and maps nearestDistanceKm and matchCount', async () => {
+      fakeDb.spatialLeagueRows = [
+        {
+          ...baseLeague,
+          nearestDistanceKm: 4.26,
+          matchCount: 12,
+        },
+      ];
+
+      const result = await controller.getLeagues(
+        undefined,
+        '48.52',
+        '9.05',
+        '25'
+      );
+
+      expect(fakeDb.usedInnerJoinVenues).toBe(true);
+      expect(fakeDb.lastWhereFragments.join(' ')).toContain('ST_DWithin');
+      expect(result).toHaveLength(1);
+      expect(result[0].nearestDistanceKm).toBe(4.3);
+      expect(result[0].matchCount).toBe(12);
+    });
+  });
+});

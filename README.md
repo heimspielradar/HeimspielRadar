@@ -52,7 +52,7 @@ heimspielradar/
 - **Deep Module `useMapViewModel`:** Zentraler Hook kapselt Koordinatenvalidierung, chronologische Venue-Gruppierung, dynamisches Mercator-Pixel-Clustering, GeoJSON-Suchradiuskreise und Bounding-Box-Fokussierung (`teamQuery`), wodurch der Karten-View-Adapter deklarativ und hochgradig wartbar bleibt.
 
 ### 5. Deep Module Routing (`AppRouter`), History-Backed Overlay Dismissals & Kompaktes Settings-Hub
-- **Deep Module `AppRouter` (`apps/frontend/src/router/`):** Kapselt deklaratives Routing, Pfad-Parsing (`/`, `/settings`, `/settings/notifications`, `/settings/storage`, `/settings/system`, `/matches/:id`, `/story`, `/story/:id`, `/admin`), Browser-History-Synchronisation und Overlay-Stack-Management hinter einem kompakten Interface (`useRouter`, `useOverlay`).
+- **Deep Module `AppRouter` (`apps/frontend/src/router/`):** Kapselt deklaratives Routing, Pfad-Parsing (`/`, `/leagues`, `/leagues/:id`, `/leagues/:id/teams/:teamId`, `/settings`, `/settings/notifications`, `/settings/storage`, `/settings/system`, `/matches/:id`, `/story`, `/story/:id`, `/admin`), Browser-History-Synchronisation und Overlay-Stack-Management hinter einem kompakten Interface (`useRouter`, `useOverlay`).
 - **History-Backed Overlay Dismissals (LIFO Stack):** Öffnen von Bottom-Sheets (`VenueModal`), mobilen Filter-Drawern (`FilterBar`), dem Navigations-Drawer oder Dialog-Modals pusht transiente History-States. Beim Betätigen der Android-Hardware-Zurück-Taste oder Browser-Zurück-Geste wird das oberste Overlay sanft zur Basiskarte zurückgeschoben, anstatt die Anwendung zu schließen oder die Seite zu verlassen.
 - **Globaler App-Header & Navigation Drawer:** Einheitliche Navigationsleiste über alle Routen mit Branding, kontextueller Zurück-Navigation und tastaturbedienbarem Slide-over Drawer (`Escape`, Backdrop-Dismiss, automatische Routenschließung).
 - **Kompakter Settings-Hub (`/settings`) & Dedizierte Sub-Views:** Einzeilige Direkt-Optionen (Erscheinungsbild mit Segmented-Pill, Standard-Ansicht, Suchradius-Kreis und App-Installation) gebündelt in einer kompakten Card sowie drei dedizierte Drill-Down Sub-Views:
@@ -99,6 +99,15 @@ heimspielradar/
 - **Homescreen App-Badging (`navigator.setAppBadge`):** Die Anzahl der aktiven Spiel-Erinnerungen wird synchron auf dem Homescreen-App-Icon angezeigt und beim Speichern, Entfernen oder automatischen Prunen abgelaufener Spiele aktualisiert.
 - **iOS Standalone & Safe-Area Support:** Vollständige Unterstützung für Dynamic Island, Notch und Home-Indicator (`viewport-fit=cover`, `black-translucent` Status-Bar, Safe-Area CSS-Utilities) bei Beibehaltung der `100dvh`-Viewport-Invariante.
 - **Periodischer Service-Worker-Update-Check:** Überwachung auf Tab-Fokus (`visibilitychange` zu `visible`) und stündliches Intervall für automatisches Nachladen neuer Deployments bei dauerhaft geöffneten Homescreen-PWAs.
+
+### 12. Ligen & Stats Hub, Liga-Dashboard & Team-Detailseite (`/leagues`)
+- **Liga-Hub (`/leagues`):** Neuer Hauptmenüpunkt „Ligen & Stats“ mit kombinierter Liga- und Teamsuche (`GET /api/leagues?q=...`), Kaskaden-Filtern (Verband, Geschlecht, Altersklasse, Spielklasse), gepinnten **Favoriten-Ligen** & **Zuletzt angesehen** (`localStorage`) sowie **„Ligen in meiner Nähe“** auf Basis des aktiven Radar-Standorts (PostGIS `ST_DWithin`).
+- **Liga-Dashboard (`/leagues/:id`, `GET /api/leagues/:id/dashboard`):**
+  - **Tabelle & Charts:** Klassische Ligatabelle mit `Gesamt / Heim / Auswärts`-Umschalter, Spitzengruppe-/Abstiegszonen-Indikator und Form-Badges (letzte 5 Spiele W/L) sowie 4 interaktive **Recharts**-Visualisierungen (Offense vs. Defense Quadrant, Tabellenplatz-Verlauf, Liga Scoring-Mix 2er/3er/FW, Heim- vs. Auswärts-Korbdifferenz) mit Dark-/Light-Mode-abgestimmten Tooltips.
+  - **Spielplan & Ergebnisse:** Kompletter Saisonspielplan nach Spieltag gruppiert mit Filtern (*Alle / Gespielt / Kommend* & Team-Filter).
+  - **Team-Stats & H2H:** On-Demand gecachte DBB-Team-Wurfstatistiken (`GET /rest/competition/teamstatistic/id/{ligaId}`, 45-Minuten-Cache), interaktiver H2H-Direktvergleich zweier Teams und Kreuztabelle.
+- **Team-Detailseite (`/leagues/:id/teams/:teamId`, `GET /api/leagues/:id/teams/:teamId`):** Rang, Bilanz, Formkurve, Heim-/Auswärts-Split, **Recharts** Win/Loss-Margin-Chart, dynamisches Team-Profil-Radar (5 Standard-Achsen / 8 Voll-Scouting-Achsen) und Team-Spielplan.
+- **Sync-Hardening:** `ScraperService.syncLeague` bewahrt bestehende `rawData.tabelle`-Tabellen beim wöchentlichen Deep-Sync und aktualisiert unbestätigte Ergebnisse (`confirmed === false`) weiter nach.
 
 ---
 

@@ -41,6 +41,7 @@ interface ExistingMatchRow {
   id: number;
   venueId: number | null;
   result?: string | null;
+  confirmed?: boolean;
   kickoffDate?: string | null;
   kickoffTime?: string | null;
   homeTeamId?: number;
@@ -373,6 +374,10 @@ class FakeDatabase {
                 existing.result = item.result;
               }
 
+              if (item.confirmed !== undefined) {
+                existing.confirmed = item.confirmed;
+              }
+
               if (item.kickoffDate !== undefined) {
                 existing.kickoffDate = item.kickoffDate;
               }
@@ -385,6 +390,7 @@ class FakeDatabase {
                 id: item.id ?? this.existingMatches.length + 1,
                 venueId: item.venueId ?? null,
                 result: item.result ?? null,
+                confirmed: Boolean(item.confirmed),
                 kickoffDate: item.kickoffDate ?? null,
                 kickoffTime: item.kickoffTime ?? null,
                 homeTeamId: item.homeTeamId,
@@ -721,11 +727,12 @@ describe('ScraperService', () => {
       expect(result.syncedMatches).toBe(1);
     });
 
-    it('should completely skip matches that already have a non-empty result in the DB (#32)', async () => {
+    it('should completely skip matches that already have a confirmed non-empty result in the DB (#32)', async () => {
       const finishedMatch: DbbMatch = {
         ...sampleMatch,
         matchId: 1001,
         result: '75:68',
+        ergebnisbestaetigt: true,
       };
 
       const openMatch: DbbMatch = {
@@ -742,8 +749,8 @@ describe('ScraperService', () => {
       });
 
       fakeDb.existingMatches = [
-        { id: 1001, venueId: null, result: '75:68' },
-        { id: 1002, venueId: null, result: null },
+        { id: 1001, venueId: null, result: '75:68', confirmed: true },
+        { id: 1002, venueId: null, result: null, confirmed: false },
       ];
 
       mockDbbClient.fetchMatchInfo.mockResolvedValue({
@@ -759,6 +766,74 @@ describe('ScraperService', () => {
       expect(result.syncedMatches).toBe(1);
       expect(mockDbbClient.fetchMatchInfo).toHaveBeenCalledTimes(1);
       expect(mockDbbClient.fetchMatchInfo).toHaveBeenCalledWith(1002);
+    });
+
+    it('should refresh matches with an unconfirmed result so final confirmed scores are picked up (#296)', async () => {
+      const updatedMatch: DbbMatch = {
+        ...sampleMatch,
+        matchId: 1001,
+        result: '77:68',
+        ergebnisbestaetigt: true,
+      };
+
+      mockDbbClient.fetchSpielplan.mockResolvedValue({
+        data: {
+          ligaData: sampleSpielplan.data.ligaData,
+          matches: [updatedMatch],
+        },
+      });
+
+      fakeDb.existingMatches = [
+        { id: 1001, venueId: 999, result: '75:68', confirmed: false },
+      ];
+
+      const result = await service.syncLeague(53941);
+
+      expect(result.syncedMatches).toBe(1);
+
+      const savedMatch = fakeDb.existingMatches.find((m) => m.id === 1001);
+
+      expect(savedMatch?.result).toBe('77:68');
+      expect(savedMatch?.confirmed).toBe(true);
+    });
+
+    it('should preserve existing rawData.tabelle when upserting league in syncLeague (#296)', async () => {
+      const persistedTabelle = [
+        {
+          rang: 1,
+          team: { seasonTeamId: 10, teamname: 'TV Derendingen' },
+          anzspiele: 4,
+          s: 4,
+          n: 0,
+          koerbe: 320,
+          gegenKoerbe: 250,
+          korbdiff: 70,
+        },
+      ];
+
+      fakeDb.existingLeagues = [
+        {
+          id: 1,
+          dbbId: 53941,
+          name: 'Kreisliga A',
+          rawData: {
+            ligaId: 53941,
+            liganame: 'Kreisliga A',
+            tabelle: persistedTabelle,
+          },
+        },
+      ];
+
+      mockDbbClient.fetchSpielplan.mockResolvedValue(sampleSpielplan);
+
+      await service.syncLeague(53941, { quickSync: true });
+
+      const savedLeague = fakeDb.existingLeagues.find((l) => l.dbbId === 53941);
+
+      // SAFETY: Test inspects persisted LeagueRawData shape stored in fakeDb
+      const rawData = savedLeague?.rawData as LeagueRawData | undefined;
+
+      expect(rawData?.tabelle).toEqual(persistedTabelle);
     });
 
     it('should deduplicate in-flight venue geocoding across concurrent match workers (#32)', async () => {
@@ -1425,6 +1500,8 @@ describe('ScraperService', () => {
         const rawData = savedLeague.rawData as LeagueRawData | undefined;
 
         expect(rawData?.tabelle).toBeDefined();
+        expect(Array.isArray(rawData?.tabelle)).toBe(true);
+        expect(rawData?.tabelle).toEqual(sampleActualPayload.data.tabelle.entries);
       });
 
       it('should skip calling fetchMatchInfo for imminent fixture if already verified and kickoff unchanged', async () => {

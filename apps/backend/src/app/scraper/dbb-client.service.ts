@@ -123,6 +123,42 @@ export interface DbbTeamStatistik {
   stats?: Record<string, number | string | null>;
 }
 
+export interface DbbShotStatistic {
+  made?: number | null;
+  attempted?: number | null;
+  quota?: number | null;
+}
+
+export interface DbbTeamStatisticEntry {
+  pts?: number | null;
+  twoPoints?: DbbShotStatistic | null;
+  threePoints?: DbbShotStatistic | null;
+  onePoints?: DbbShotStatistic | null;
+  fouls?: number | null;
+  eff?: number | null;
+  rt?: number | null;
+  as?: number | null;
+  st?: number | null;
+  bs?: number | null;
+  to?: number | null;
+  tableTeamEntry: {
+    rang?: number | null;
+    anzspiele?: number | null;
+    team: DbbTeam;
+  };
+}
+
+export interface DbbTeamStatisticResponse {
+  status?: string;
+  message?: string;
+  data?: {
+    ligaData?: DbbLigaData | null;
+    teamStatistik?: {
+      statisticEntries?: DbbTeamStatisticEntry[] | null;
+    } | null;
+  } | null;
+}
+
 export interface DbbCompetitionActualResponse {
   status?: string;
   message?: string;
@@ -183,6 +219,19 @@ export class DbbClientService {
     return this.fetchJson<DbbCompetitionActualResponse>(
       url,
       `Failed to fetch competition actual for league ${liganr}`
+    );
+  }
+
+  /**
+   * Fetches aggregated team shooting and scouting statistics for a competition.
+   */
+  async fetchTeamStatistic(ligaId: number): Promise<DbbTeamStatisticResponse> {
+    const url = `${this.baseUrl}/rest/competition/teamstatistic/id/${ligaId}`;
+    this.logger.debug(`Fetching team statistic from: ${url}`);
+
+    return this.fetchJson<DbbTeamStatisticResponse>(
+      url,
+      `Failed to fetch team statistic for league ${ligaId}`
     );
   }
 
