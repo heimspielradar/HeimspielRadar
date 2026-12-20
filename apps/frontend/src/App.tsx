@@ -42,6 +42,7 @@ import {
   initKioskAutoSync,
   KIOSK_SUBMISSION_SYNCED_MESSAGE,
 } from '@/lib/kiosk-submission-queue';
+import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import { useMatchFilters } from '@/lib/use-match-filters';
 import { useLeagues, useMatches } from '@/lib/use-matches';
 import { useServerHealth } from '@/lib/use-server-health';
@@ -54,6 +55,7 @@ interface MainViewProps {
   availableGenders: string[];
   availableAgeClasses: string[];
   availableSkillLevels: string[];
+  followedTeamCount: number;
   lastSyncedAt: string | null;
   onOpenNav: () => void;
 }
@@ -64,6 +66,7 @@ function MainView({
   availableGenders,
   availableAgeClasses,
   availableSkillLevels,
+  followedTeamCount,
   lastSyncedAt,
   onOpenNav,
 }: MainViewProps) {
@@ -277,6 +280,7 @@ function MainView({
           }}
           actions={actions}
           hasSelectedVenue={selectedMatch?.venue != null}
+          followedTeamCount={followedTeamCount}
         />
 
         {filters.viewMode === 'map' ? (
@@ -444,7 +448,8 @@ function AppContent() {
     skillLevels: availableSkillLevels,
   } = useLeagues();
 
-  const filterEngine = useMatchFilters({ leagues });
+  const { followedTeamIds } = useFollowedTeams();
+  const filterEngine = useMatchFilters({ leagues, followedTeamIds });
   const { filters, actions } = filterEngine;
   const { lastSyncedAt } = useServerHealth();
 
@@ -584,6 +589,7 @@ function AppContent() {
         availableGenders={availableGenders}
         availableAgeClasses={availableAgeClasses}
         availableSkillLevels={availableSkillLevels}
+        followedTeamCount={followedTeamIds.length}
         lastSyncedAt={lastSyncedAt}
         onOpenNav={() => setIsNavDrawerOpen(true)}
       />

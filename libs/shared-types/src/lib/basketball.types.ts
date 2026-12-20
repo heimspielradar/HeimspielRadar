@@ -227,6 +227,7 @@ export interface NearbyMatchesQuery {
   dateTo?: string; // YYYY-MM-DD (inclusive end of range)
   teamQuery?: string;
   teamSearch?: string;
+  teamIds?: number[];
   lat?: number;
   lng?: number;
   radiusKm?: number;

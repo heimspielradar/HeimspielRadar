@@ -191,6 +191,7 @@ export class MatchesService {
       dateFrom,
       dateTo,
       teamQuery,
+      teamIds,
       lat,
       lng,
       radiusKm = 30,
@@ -203,6 +204,12 @@ export class MatchesService {
     } = query;
 
     const trimmedTeam = teamQuery?.trim();
+
+    const validTeamIds = (teamIds ?? [])
+      .filter((id) => Number.isInteger(id) && id > 0)
+      .slice(0, 50);
+
+    const hasTeamFilter = Boolean(trimmedTeam) || validTeamIds.length > 0;
 
     const hasSpatialCoords =
       lat !== undefined &&
@@ -274,6 +281,17 @@ export class MatchesService {
 
     const homeTeam = aliasedTable(teams, 'home_team');
     const guestTeam = aliasedTable(teams, 'guest_team');
+
+    if (validTeamIds.length > 0) {
+      const teamIdMatch = or(
+        inArray(matches.homeTeamId, validTeamIds),
+        inArray(matches.guestTeamId, validTeamIds)
+      );
+
+      if (teamIdMatch) {
+        conditions.push(teamIdMatch);
+      }
+    }
 
     if (trimmedTeam) {
       const numMatch = trimmedTeam.match(/^(.*?)(?:\s+(\d+)|\s*\((\d+)\))$/);
@@ -356,7 +374,7 @@ export class MatchesService {
 
       distanceKmSql = sql<number>`round((ST_Distance(${venues.location}, ${originPoint}) / 1000.0)::numeric, 1)`;
 
-      if (!trimmedTeam) {
+      if (!hasTeamFilter) {
         const radiusMeters = radiusKm * 1000;
 
         conditions.push(
@@ -384,7 +402,7 @@ export class MatchesService {
       queryBuilder.where(and(...conditions));
     }
 
-    if (!trimmedTeam && hasSpatialCoords && distanceKmSql) {
+    if (!hasTeamFilter && hasSpatialCoords && distanceKmSql) {
       queryBuilder.orderBy(
         distanceKmSql,
         asc(matches.kickoffDate),

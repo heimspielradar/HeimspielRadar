@@ -63,13 +63,15 @@ export class MatchesController {
     @Query('onlyUpcoming') onlyUpcoming?: string,
     @Query('dateFrom') dateFrom?: string,
     @Query('dateTo') dateTo?: string,
-    @Query('teamQuery') teamQuery?: string
+    @Query('teamQuery') teamQuery?: string,
+    @Query('teamIds') teamIds?: string | string[]
   ) {
     return this.matchesService.findMatches({
       date,
       dateFrom,
       dateTo,
       teamQuery,
+      teamIds: parseNumberArrayParam(teamIds),
       lat: lat ? parseFloat(lat) : undefined,
       lng: lng ? parseFloat(lng) : undefined,
       radiusKm: radiusKm ? parseFloat(radiusKm) : undefined,

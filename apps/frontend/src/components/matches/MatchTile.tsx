@@ -5,6 +5,7 @@ import {
   Clock,
   Compass,
   MapPin,
+  Star,
   Trophy,
 } from 'lucide-react';
 import type { Match } from '@sundayleague/shared-types';
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/card';
 import { formatDisplayDate, formatKickoffTime } from '@/lib/date-utils';
 import { formatDistance } from '@/lib/geo-utils';
+import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import { useKioskQueue } from '@/lib/kiosk-submission-queue';
 import { KioskInfoBadges } from './KioskInfoBadges';
 import { useMatchDialog } from './MatchDialogContext';
@@ -36,10 +38,17 @@ interface TeamNameLinkProps {
   teamId: number;
   name: string;
   side: 'home' | 'guest';
+  isFollowed?: boolean;
   className?: string;
 }
 
-function TeamNameLink({ teamId, name, side, className = '' }: TeamNameLinkProps) {
+function TeamNameLink({
+  teamId,
+  name,
+  side,
+  isFollowed = false,
+  className = '',
+}: TeamNameLinkProps) {
   return (
     <button
       type="button"
@@ -52,9 +61,16 @@ function TeamNameLink({ teamId, name, side, className = '' }: TeamNameLinkProps)
       onKeyDown={(e) => {
         e.stopPropagation();
       }}
-      className={`cursor-pointer transition-colors hover:text-primary focus-visible:outline-none focus-visible:underline ${className}`}
+      className={`inline-flex items-center gap-1 cursor-pointer transition-colors hover:text-primary focus-visible:outline-none focus-visible:underline ${className}`}
     >
-      {name}
+      {isFollowed && (
+        <Star
+          className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500"
+          data-testid={`followed-team-star-${side}`}
+          aria-label="Gefolgtes Team"
+        />
+      )}
+      <span className="truncate">{name}</span>
     </button>
   );
 }
@@ -84,7 +100,10 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
   ) => {
     const { openKioskModal } = useMatchDialog();
     const { hasPendingSubmission } = useKioskQueue();
+    const { isFollowing } = useFollowedTeams();
     const hasPendingOffline = hasPendingSubmission(match.id);
+    const isHomeFollowed = isFollowing(match.homeTeam.id);
+    const isGuestFollowed = isFollowing(match.guestTeam.id);
 
     const isFinished = Boolean(match.result);
     const isFeatured = Boolean(match.isFeatured);
@@ -212,6 +231,7 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
               teamId={match.homeTeam.id}
               name={match.homeTeam.name}
               side="home"
+              isFollowed={isHomeFollowed}
               className="truncate text-left"
             />
             <span className="shrink-0 font-mono text-xs text-muted-foreground font-normal">
@@ -221,6 +241,7 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
               teamId={match.guestTeam.id}
               name={match.guestTeam.name}
               side="guest"
+              isFollowed={isGuestFollowed}
               className="truncate text-right"
             />
           </div>
@@ -365,6 +386,7 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
               teamId={match.homeTeam.id}
               name={match.homeTeam.name}
               side="home"
+              isFollowed={isHomeFollowed}
               className="text-left text-base font-bold leading-snug text-foreground"
             />
             <span className="font-mono text-xs font-semibold text-muted-foreground shrink-0">
@@ -374,6 +396,7 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
               teamId={match.guestTeam.id}
               name={match.guestTeam.name}
               side="guest"
+              isFollowed={isGuestFollowed}
               className="text-right text-base font-bold leading-snug text-foreground"
             />
           </div>

@@ -34,6 +34,7 @@ export interface PersistedFilterState {
   customDateFrom: string;
   customDateTo: string;
   onlyUpcoming: boolean;
+  onlyFollowedTeams?: boolean;
   teamQuery?: string;
   genders: string[];
   ageClasses: string[];
@@ -51,6 +52,7 @@ export const DEFAULT_FILTER_STATE: PersistedFilterState = {
   customDateFrom: '',
   customDateTo: '',
   onlyUpcoming: true,
+  onlyFollowedTeams: false,
   teamQuery: undefined,
   genders: [],
   ageClasses: [],
@@ -69,6 +71,7 @@ export function cloneDefaultFilterState(): PersistedFilterState {
     customDateFrom: DEFAULT_FILTER_STATE.customDateFrom,
     customDateTo: DEFAULT_FILTER_STATE.customDateTo,
     onlyUpcoming: DEFAULT_FILTER_STATE.onlyUpcoming,
+    onlyFollowedTeams: DEFAULT_FILTER_STATE.onlyFollowedTeams,
     teamQuery: DEFAULT_FILTER_STATE.teamQuery,
     genders: [...DEFAULT_FILTER_STATE.genders],
     ageClasses: [...DEFAULT_FILTER_STATE.ageClasses],
@@ -119,6 +122,7 @@ export interface MatchFiltersOptions {
   storage?: MatchFiltersStorage;
   geolocation?: MatchFiltersGeolocation;
   leagues?: League[];
+  followedTeamIds?: number[];
   now?: () => Date;
   initialFilters?: Partial<PersistedFilterState>;
   headless?: boolean;
@@ -251,6 +255,7 @@ export function normalizeFilterQuery(
   state: PersistedFilterState,
   dateFrom: string,
   dateTo: string,
+  followedTeamIds?: number[],
 ): NearbyMatchesQuery {
   const query: NearbyMatchesQuery = {
     lat: state.location?.lat,
@@ -303,6 +308,12 @@ export function normalizeFilterQuery(
   if (trimmedTeam && trimmedTeam.length > 0) {
     query.teamQuery = trimmedTeam;
     query.teamSearch = trimmedTeam;
+  } else if (
+    state.onlyFollowedTeams &&
+    followedTeamIds &&
+    followedTeamIds.length > 0
+  ) {
+    query.teamIds = followedTeamIds;
   }
 
   return query;
@@ -324,6 +335,10 @@ export function countActiveFilters(state: PersistedFilterState): number {
   }
 
   if (state.teamQuery && state.teamQuery.trim().length > 0) {
+    count += 1;
+  }
+
+  if (state.onlyFollowedTeams) {
     count += 1;
   }
 
@@ -521,6 +536,7 @@ export function sanitizeFilters(
     customDateFrom,
     customDateTo,
     onlyUpcoming,
+    onlyFollowedTeams: Boolean(parsed.onlyFollowedTeams),
     teamQuery,
     genders,
     ageClasses,
@@ -670,6 +686,7 @@ function hasFiltersChanged(
     prev.customDateFrom !== next.customDateFrom ||
     prev.customDateTo !== next.customDateTo ||
     prev.onlyUpcoming !== next.onlyUpcoming ||
+    Boolean(prev.onlyFollowedTeams) !== Boolean(next.onlyFollowedTeams) ||
     prev.teamQuery !== next.teamQuery
   ) {
     return true;
@@ -704,12 +721,14 @@ export class MatchFiltersController {
   private storage: MatchFiltersStorage;
   private geolocation?: MatchFiltersGeolocation;
   private leagues: League[] = [];
+  private followedTeamIds: number[] = [];
   private getNow: () => Date;
   private cachedState: MatchFiltersState | null = null;
 
   constructor(options?: MatchFiltersOptions) {
     this.getNow = options?.now ?? (() => new Date());
     this.leagues = options?.leagues ?? [];
+    this.followedTeamIds = options?.followedTeamIds ?? [];
     this.geolocation = options?.geolocation;
 
     if (options?.storage) {
@@ -788,6 +807,25 @@ export class MatchFiltersController {
     this.geolocation = geo;
   }
 
+  setFollowedTeamIds(ids: number[]): void {
+    if (arraysEqual(this.followedTeamIds, ids)) {
+      return;
+    }
+
+    this.followedTeamIds = ids;
+
+    if (this.persisted.onlyFollowedTeams && ids.length === 0) {
+      this.persisted.onlyFollowedTeams = false;
+      this.saveAndNotify();
+
+      return;
+    }
+
+    if (this.persisted.onlyFollowedTeams) {
+      this.notify();
+    }
+  }
+
   setAvailableLeagues(leagues: League[]): void {
     this.leagues = leagues;
 
@@ -834,7 +872,13 @@ export class MatchFiltersController {
 
     const dateRangeDisplay = formatDisplayDateRange(dateFrom, dateTo);
     const activeFilterCount = countActiveFilters(this.persisted);
-    const query = normalizeFilterQuery(this.persisted, dateFrom, dateTo);
+
+    const query = normalizeFilterQuery(
+      this.persisted,
+      dateFrom,
+      dateTo,
+      this.followedTeamIds,
+    );
 
     this.cachedState = {
       ...this.persisted,
@@ -949,6 +993,10 @@ export class MatchFiltersController {
 
     if (resolvedPatch.onlyUpcoming !== undefined) {
       next.onlyUpcoming = resolvedPatch.onlyUpcoming === true;
+    }
+
+    if (resolvedPatch.onlyFollowedTeams !== undefined) {
+      next.onlyFollowedTeams = resolvedPatch.onlyFollowedTeams === true;
     }
 
     if ('teamQuery' in resolvedPatch) {
@@ -1151,6 +1199,12 @@ export function useMatchFilters(
       controllerRef.current?.setAvailableLeagues(options.leagues);
     }
   }, [options?.leagues]);
+
+  React.useEffect(() => {
+    if (options?.followedTeamIds) {
+      controllerRef.current?.setFollowedTeamIds(options.followedTeamIds);
+    }
+  }, [options?.followedTeamIds]);
 
   const state = React.useSyncExternalStore(
     controllerRef.current.subscribe,

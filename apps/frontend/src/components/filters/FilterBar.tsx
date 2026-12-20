@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Star,
   Users,
   X,
 } from 'lucide-react';
@@ -48,6 +49,7 @@ export interface FilterBarProps {
   availableOptions: FilterAvailableOptions;
   actions: MatchFiltersActions;
   hasSelectedVenue?: boolean;
+  followedTeamCount?: number;
   className?: string;
   donationUrl?: string;
   transparencyUrl?: string;
@@ -73,6 +75,7 @@ export function FilterBar({
   availableOptions,
   actions,
   hasSelectedVenue = false,
+  followedTeamCount = 0,
   className = '',
   donationUrl = getDonationUrl(),
   transparencyUrl = getTransparencyUrl(),
@@ -144,6 +147,7 @@ export function FilterBar({
     dateTo,
     dateRangeDisplay,
     onlyUpcoming,
+    onlyFollowedTeams,
     radiusKm,
     teamQuery,
     genders,
@@ -174,6 +178,7 @@ export function FilterBar({
           name: city.name,
         },
         teamQuery: undefined,
+        onlyFollowedTeams: false,
       });
     },
     [setFilters],
@@ -183,6 +188,7 @@ export function FilterBar({
     (s: TeamSuggestion) => {
       const patch: MatchFiltersPatch = {
         teamQuery: s.name,
+        onlyFollowedTeams: false,
       };
 
       if (s.akName) {
@@ -215,6 +221,13 @@ export function FilterBar({
       radiusKm: 30,
     });
   }, [setFilters]);
+
+  const handleToggleFollowedTeams = React.useCallback(() => {
+    setFilters({
+      onlyFollowedTeams: !onlyFollowedTeams,
+      teamQuery: undefined,
+    });
+  }, [onlyFollowedTeams, setFilters]);
 
   const effectiveMatchCount =
     availableOptions.matchesCount ?? availableOptions.matchCount ?? 0;
@@ -841,6 +854,30 @@ export function FilterBar({
 
             {/* Row 2: Horizontal Quick Filter Chips */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2 px-0.5">
+              {/* Followed Teams 1-Click Quick-Filter Chip */}
+              {followedTeamCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleToggleFollowedTeams}
+                  data-testid="filter-followed-teams-chip"
+                  aria-pressed={Boolean(onlyFollowedTeams)}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                    onlyFollowedTeams
+                      ? 'bg-amber-500 text-slate-950 shadow-xs'
+                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/35'
+                  }`}
+                >
+                  <Star
+                    className={`h-3.5 w-3.5 ${
+                      onlyFollowedTeams
+                        ? 'fill-slate-950'
+                        : 'fill-amber-400 text-amber-500'
+                    }`}
+                  />
+                  <span>Meine Teams ({followedTeamCount})</span>
+                </button>
+              )}
+
               {/* Date Chip */}
               <button
                 type="button"

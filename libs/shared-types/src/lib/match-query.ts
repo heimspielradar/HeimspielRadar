@@ -235,7 +235,15 @@ export function evaluateMatchesQuery(
     skillLevels,
     onlyUpcoming,
     teamQuery,
+    teamIds,
   } = query;
+
+  const validTeamIds = (teamIds ?? []).filter(
+    (id) => Number.isFinite(id) && id > 0,
+  );
+
+  const hasTeamIds = validTeamIds.length > 0;
+  const hasGlobalTeamFilter = Boolean(teamQuery?.trim()) || hasTeamIds;
 
   const cutoff = onlyUpcoming ? getUpcomingCutoffBerlin(nowMs) : undefined;
 
@@ -325,6 +333,15 @@ export function evaluateMatchesQuery(
       continue;
     }
 
+    // Apply multi-team ID filter (e.g. "Meine Teams" radar quick-filter)
+    if (
+      hasTeamIds &&
+      !validTeamIds.includes(sample.homeTeam.id) &&
+      !validTeamIds.includes(sample.guestTeam.id)
+    ) {
+      continue;
+    }
+
     // Apply teamQuery filter if selected (supports multi-token queries like "MTV Stuttgart U12" and disambiguates reserve teams)
     if (teamQuery) {
       const trimmedQuery = teamQuery.trim();
@@ -388,8 +405,8 @@ export function evaluateMatchesQuery(
       }
     }
 
-    // Apply radius filter (bypassed when searching globally by team)
-    if (!teamQuery && dist != null && radiusKm != null && dist > radiusKm) {
+    // Apply radius filter (bypassed when searching globally by team or followed teams)
+    if (!hasGlobalTeamFilter && dist != null && radiusKm != null && dist > radiusKm) {
       continue;
     }
 
@@ -399,5 +416,7 @@ export function evaluateMatchesQuery(
     });
   }
 
-  return sortMatches(filteredResults, { teamQuery });
+  return sortMatches(filteredResults, {
+    teamQuery: hasGlobalTeamFilter ? teamQuery || '__team_ids__' : undefined,
+  });
 }

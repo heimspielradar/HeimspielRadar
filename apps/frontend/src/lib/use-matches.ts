@@ -61,6 +61,11 @@ export function isQueryCoveredByMasterPool(
     return false;
   }
 
+  // Global multi-team filter ("Meine Teams") bypasses the 50km local masterpool
+  if (query.teamIds && query.teamIds.length > 0) {
+    return false;
+  }
+
   if (
     query.lat == null ||
     query.lng == null ||
@@ -126,6 +131,7 @@ export function filterAndSortMatchesLocally(
     skillLevels: options.skillLevels,
     onlyUpcoming: options.onlyUpcoming,
     teamQuery: options.teamQuery,
+    teamIds: options.teamIds,
   };
 
   return evaluateMatchesQuery(matches, query);
@@ -157,6 +163,7 @@ export function useMatches({
   skillLevels,
   onlyUpcoming,
   teamQuery,
+  teamIds,
   debounceMs = 300,
   initialMasterPool,
 }: UseMatchesOptions): UseMatchesResult {
@@ -190,6 +197,7 @@ export function useMatches({
   }, []);
 
   const leagueIdsKey = leagueIds?.join(',') ?? '';
+  const teamIdsKey = teamIds?.join(',') ?? '';
   const gendersKey = genders?.join(',') ?? '';
   const ageClassesKey = ageClasses?.join(',') ?? '';
   const skillLevelsKey = skillLevels?.join(',') ?? '';
@@ -209,6 +217,7 @@ export function useMatches({
       skillLevels,
       onlyUpcoming,
       teamQuery,
+      teamIds,
     }),
     [
       date,
@@ -219,6 +228,7 @@ export function useMatches({
       radiusKm,
       leagueId,
       leagueIdsKey,
+      teamIdsKey,
       gendersKey,
       ageClassesKey,
       skillLevelsKey,
@@ -360,6 +370,10 @@ export function useMatches({
 
         if (teamQuery) {
           queryParams.set('teamQuery', teamQuery);
+        }
+
+        if (teamIdsKey) {
+          queryParams.set('teamIds', teamIdsKey);
         }
 
         const res = await fetch(`/api/matches?${queryParams.toString()}`, {

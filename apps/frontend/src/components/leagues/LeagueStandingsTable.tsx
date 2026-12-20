@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Star } from 'lucide-react';
 import type { StandingsRow } from '@sundayleague/shared-types';
+import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import { getTeamColor } from './chart-theme';
 
 type StandingsScope = 'overall' | 'home' | 'away';
@@ -19,6 +20,7 @@ export function LeagueStandingsTable({
   onSelectTeam,
 }: LeagueStandingsTableProps) {
   const [scope, setScope] = React.useState<StandingsScope>('overall');
+  const { isFollowing } = useFollowedTeams();
 
   // Map each team to a stable color based on overall rank order
   const colorByTeamKey = React.useMemo(() => {
@@ -120,6 +122,7 @@ export function LeagueStandingsTable({
                   showRelegation && displayRank >= relegationStart;
 
                 const isClickable = row.teamId != null;
+                const isTeamFollowed = row.teamId != null && isFollowing(row.teamId);
                 const teamKey = String(row.teamId ?? row.teamDbbId);
 
                 const teamColor =
@@ -178,6 +181,14 @@ export function LeagueStandingsTable({
                           className="h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{ backgroundColor: teamColor }}
                         />
+
+                        {isTeamFollowed && (
+                          <Star
+                            className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500"
+                            data-testid={`standings-followed-star-${row.teamId}`}
+                            aria-label="Gefolgtes Team"
+                          />
+                        )}
 
                         {isClickable ? (
                           <button
