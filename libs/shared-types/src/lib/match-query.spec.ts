@@ -399,5 +399,16 @@ describe('Shared Domain Specification & Query Evaluation', () => {
 
       expect(resultsReserve.map((m) => m.id)).toEqual([102]);
     });
+
+    it('filters globally by teamIds and bypasses radius limits', () => {
+      const results = evaluateMatchesQuery(mockMatches, {
+        lat: 48.7758,
+        lng: 9.1829,
+        radiusKm: 5,
+        teamIds: [3],
+      });
+
+      expect(results.map((m) => m.id)).toEqual([102]);
+    });
   });
 });

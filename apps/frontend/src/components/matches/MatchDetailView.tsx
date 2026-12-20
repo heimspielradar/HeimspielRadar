@@ -22,6 +22,7 @@ import { MatchQuickActions } from '@/components/matches/MatchQuickActions';
 import { MatchStatsSection } from '@/components/matches/MatchStatsSection';
 import { TopMatchBadge } from '@/components/matches/TopMatchBadge';
 import { AppHeader } from '@/components/navigation';
+import { FollowTeamButton } from '@/components/teams/FollowTeamButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDate, formatKickoffTime } from '@/lib/date-utils';
@@ -352,7 +353,17 @@ export function MatchDetailView({
                         </span>
                       )}
                     </button>
-                    <div>
+                    <div className="mt-1 flex items-center justify-end gap-1.5">
+                      <FollowTeamButton
+                        team={{
+                          teamId: match.homeTeam.id,
+                          name: match.homeTeam.name,
+                          leagueId: match.leagueId,
+                          leagueName,
+                        }}
+                        size="compact"
+                        testId="match-detail-follow-home"
+                      />
                       <span className="text-[9px] font-mono uppercase text-primary font-bold">
                         Heim
                       </span>
@@ -392,10 +403,20 @@ export function MatchDetailView({
                         </span>
                       )}
                     </button>
-                    <div>
+                    <div className="mt-1 flex items-center justify-start gap-1.5">
                       <span className="text-[9px] font-mono uppercase text-muted-foreground font-bold">
                         Gast
                       </span>
+                      <FollowTeamButton
+                        team={{
+                          teamId: match.guestTeam.id,
+                          name: match.guestTeam.name,
+                          leagueId: match.leagueId,
+                          leagueName,
+                        }}
+                        size="compact"
+                        testId="match-detail-follow-guest"
+                      />
                     </div>
                   </div>
                 </div>

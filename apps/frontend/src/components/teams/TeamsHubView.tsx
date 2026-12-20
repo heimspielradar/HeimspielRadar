@@ -9,6 +9,7 @@ import {
   MapPin,
   RotateCcw,
   Search,
+  Star,
   Users,
   X,
 } from 'lucide-react';
@@ -18,9 +19,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { formatDisplayDate } from '@/lib/date-utils';
+import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import type { LocationReference } from '@/lib/geo-utils';
 import { getTeamsHubShareUrl } from '@/lib/share-utils';
-import { useTeamsDirectory } from '@/lib/use-league-stats';
+import { useTeamsDirectory, useTeamSummaries } from '@/lib/use-league-stats';
+import { FollowTeamButton } from './FollowTeamButton';
 
 export interface TeamsHubViewProps {
   location: LocationReference;
@@ -184,7 +187,19 @@ function TeamCard({ team, onOpenTeam }: TeamCardProps) {
         <MatchLine label="Zuletzt" snippet={team.lastMatch} />
       </div>
 
-      <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground opacity-50 transition group-hover:translate-x-0.5 group-hover:text-primary group-hover:opacity-100" />
+      <div className="flex shrink-0 flex-col items-end justify-between self-stretch gap-2">
+        <FollowTeamButton
+          team={{
+            teamId: team.teamId,
+            name: team.name,
+            leagueId: team.primaryLeague.id,
+            leagueName: team.primaryLeague.name,
+          }}
+          size="icon"
+        />
+
+        <ChevronRight className="h-4 w-4 text-muted-foreground opacity-50 transition group-hover:translate-x-0.5 group-hover:text-primary group-hover:opacity-100" />
+      </div>
     </div>
   );
 }
@@ -224,6 +239,21 @@ export function TeamsHubView({
     React.useState<string>('');
 
   const [isNearbyExpanded, setIsNearbyExpanded] = React.useState<boolean>(true);
+
+  const { followedTeams, followedTeamIds } = useFollowedTeams();
+
+  const { teams: followedSummaries, isLoading: isFollowedLoading } =
+    useTeamSummaries(followedTeamIds);
+
+  const followedSummaryById = React.useMemo(() => {
+    const map = new Map<number, TeamSummary>();
+
+    for (const item of followedSummaries) {
+      map.set(item.teamId, item);
+    }
+
+    return map;
+  }, [followedSummaries]);
 
   React.useEffect(() => {
     const timer = setTimeout(() => {
@@ -442,12 +472,23 @@ export function TeamsHubView({
                 </p>
               </div>
 
-              <div className="rounded-xl border border-border/60 bg-background/80 px-3 py-2 text-center">
-                <div className="font-mono text-base font-extrabold text-foreground">
-                  {enrichedTeams.length}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="rounded-xl border border-border/60 bg-background/80 px-3 py-2 text-center">
+                  <div className="font-mono text-base font-extrabold text-foreground">
+                    {enrichedTeams.length}
+                  </div>
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Teams
+                  </div>
                 </div>
-                <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                  Teams
+
+                <div className="rounded-xl border border-border/60 bg-background/80 px-3 py-2 text-center">
+                  <div className="font-mono text-base font-extrabold text-amber-500">
+                    {followedTeams.length}
+                  </div>
+                  <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Meine Teams
+                  </div>
                 </div>
               </div>
             </div>
@@ -594,6 +635,86 @@ export function TeamsHubView({
               </div>
             )}
           </section>
+
+          {followedTeams.length > 0 && !hasActiveFilters && (
+            <section
+              className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3"
+              data-testid="my-teams-section"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                  <h2 className="text-sm font-bold text-foreground">
+                    Meine Teams
+                  </h2>
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    {followedTeams.length}
+                  </Badge>
+                </div>
+
+                {isFollowedLoading && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-500" />
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {followedTeams.map((record) => {
+                  const summary = followedSummaryById.get(record.teamId);
+
+                  if (summary) {
+                    return (
+                      <TeamCard
+                        key={`followed-${record.teamId}`}
+                        team={summary}
+                        onOpenTeam={handleOpenTeam}
+                      />
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={`followed-${record.teamId}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => handleOpenTeam(record.teamId)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleOpenTeam(record.teamId);
+                        }
+                      }}
+                      data-testid={`my-team-card-${record.teamId}`}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card p-3.5 shadow-xs transition hover:border-primary/50 hover:bg-card/80 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-bold text-foreground group-hover:text-primary transition-colors">
+                          {record.name}
+                        </h3>
+                        {record.leagueName && (
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {record.leagueName}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <FollowTeamButton
+                          team={{
+                            teamId: record.teamId,
+                            name: record.name,
+                            leagueId: record.leagueId,
+                            leagueName: record.leagueName,
+                          }}
+                          size="icon"
+                        />
+                        <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
           {!hasActiveFilters && (
             <section

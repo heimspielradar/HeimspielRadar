@@ -502,4 +502,46 @@ test.describe('Teams Hub & Canonical Team Detail (/teams & /teams/:teamId)', () 
     await expect(page).toHaveURL(/\/teams\/102/);
     await expect(page.getByTestId('team-detail-hero')).toBeVisible();
   });
+
+  test('follows a team, renders Meine Teams cards on /teams & strip on /leagues, and activates Radar quick-filter chip', async ({
+    page,
+  }) => {
+    const teamIdsRequests: string[] = [];
+
+    page.on('request', (req) => {
+      if (req.url().includes('/api/matches') && req.url().includes('teamIds=')) {
+        teamIdsRequests.push(req.url());
+      }
+    });
+
+    // 1. Follow MTV Stuttgart 2 on /teams/102
+    await page.goto('/teams/102');
+    const followBtn = page.getByTestId('team-detail-follow-button');
+    await expect(followBtn).toBeVisible();
+    await expect(followBtn).toHaveAttribute('aria-pressed', 'false');
+    await followBtn.click();
+    await expect(followBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // 2. Verify "Meine Teams" section on /teams
+    await page.goto('/teams');
+    await expect(page.getByTestId('my-teams-section')).toBeVisible();
+    await expect(
+      page.getByTestId('my-teams-section').getByText('MTV Stuttgart 2').first(),
+    ).toBeVisible();
+
+    // 3. Verify compact "Meine Teams" strip on /leagues
+    await page.goto('/leagues');
+    await expect(page.getByTestId('league-hub-my-teams-strip')).toBeVisible();
+    await expect(page.getByTestId('league-hub-my-team-102')).toBeVisible();
+
+    // 4. Verify 1-click "Meine Teams (1)" chip on Radar / triggers ?teamIds=102
+    await page.goto('/');
+    const chip = page.getByTestId('filter-followed-teams-chip');
+    await expect(chip).toBeVisible();
+    await expect(chip).toContainText('Meine Teams (1)');
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => teamIdsRequests.length).toBeGreaterThan(0);
+    expect(teamIdsRequests[0]).toContain('teamIds=102');
+  });
 });

@@ -17,6 +17,7 @@ import type {
   TeamRecordsAndStreaks,
 } from '@sundayleague/shared-types';
 import { AppHeader } from '@/components/navigation';
+import { FollowTeamButton } from '@/components/teams/FollowTeamButton';
 import { Badge } from '@/components/ui/badge';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import {
@@ -424,9 +425,21 @@ export function TeamDetailView({
                         <span>{detail.league.name}</span>
                       </button>
 
-                      <h1 className="truncate text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-                        {detail.team.name}
-                      </h1>
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <h1 className="truncate text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
+                          {detail.team.name}
+                        </h1>
+
+                        <FollowTeamButton
+                          team={{
+                            teamId: detail.team.id,
+                            name: detail.team.name,
+                            leagueId: detail.league.id,
+                            leagueName: detail.league.name,
+                          }}
+                          testId="team-detail-follow-button"
+                        />
+                      </div>
 
                       {/* W-L & Form Badges */}
                       {detail.standing && (

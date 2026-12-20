@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import type { LocationReference } from '@/lib/geo-utils';
+import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import { useLeagueFavorites } from '@/lib/league-favorites-storage';
 import { getLeagueHubShareUrl } from '@/lib/share-utils';
 import { useLeaguesDirectory } from '@/lib/use-league-stats';
@@ -240,6 +241,8 @@ export function LeagueHubView({
 
   const { favoriteIds, recentIds, isFavorite, toggleFavorite } =
     useLeagueFavorites();
+
+  const { followedTeams } = useFollowedTeams();
 
   const {
     leagues: allLeagues,
@@ -648,6 +651,59 @@ export function LeagueHubView({
               </div>
             )}
           </section>
+
+          {/* Section 0: Meine Teams Kompakt-Streifen */}
+          {followedTeams.length > 0 && !hasActiveFilters && (
+            <section
+              className="rounded-2xl border border-amber-500/25 bg-amber-500/5 p-3.5 space-y-2.5"
+              data-testid="league-hub-my-teams-strip"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                    Meine Teams
+                  </h2>
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    {followedTeams.length}
+                  </Badge>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/teams')}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                >
+                  <span>Alle Teams</span>
+                  <ChevronRight className="h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="flex gap-2 overflow-x-auto pb-0.5">
+                {followedTeams.map((team) => (
+                  <button
+                    key={`hub-team-${team.teamId}`}
+                    type="button"
+                    onClick={() => navigate(`/teams/${team.teamId}`)}
+                    data-testid={`league-hub-my-team-${team.teamId}`}
+                    className="flex shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-card px-3 py-2 text-left shadow-xs transition hover:border-primary/50 hover:bg-muted/40 cursor-pointer"
+                  >
+                    <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-500" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-foreground whitespace-nowrap">
+                        {team.name}
+                      </div>
+                      {team.leagueName && (
+                        <div className="text-[10px] text-muted-foreground whitespace-nowrap">
+                          {team.leagueName}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Section 1: Favoriten-Ligen */}
           {favoriteLeagues.length > 0 && !hasActiveFilters && (

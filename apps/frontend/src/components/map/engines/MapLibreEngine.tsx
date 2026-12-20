@@ -9,6 +9,7 @@ import {
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import type { MapEngineProps } from '../map-engine.types';
+import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import {
   createClusterMarkerElement,
   createSearchCenterMarkerElement,
@@ -45,6 +46,7 @@ export function MapLibreEngine({
   const userMarkerRef = React.useRef<MapLibreMarker | null>(null);
   const searchMarkerRef = React.useRef<MapLibreMarker | null>(null);
   const isLoadedRef = React.useRef<boolean>(false);
+  const { followedTeamIdSet } = useFollowedTeams();
 
   const {
     clusters,
@@ -271,8 +273,21 @@ export function MapLibreEngine({
     markersRef.current = [];
 
     for (const cluster of clusters) {
+      const hasFollowedTeam = cluster.matches.some(
+        (m) =>
+          followedTeamIdSet.has(m.homeTeam.id) ||
+          followedTeamIdSet.has(m.guestTeam.id),
+      );
+
       if (cluster.isCluster) {
         const el = createClusterMarkerElement(cluster);
+
+        if (hasFollowedTeam) {
+          el.dataset.followedTeam = 'true';
+          el.style.boxShadow =
+            '0 0 0 3px rgba(245, 158, 11, 0.95), 0 0 14px rgba(245, 158, 11, 0.65)';
+          el.style.borderRadius = '9999px';
+        }
 
         el.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -312,6 +327,12 @@ export function MapLibreEngine({
       } else {
         const el = createVenueMarkerElement(cluster);
 
+        if (hasFollowedTeam) {
+          el.dataset.followedTeam = 'true';
+          el.style.filter =
+            'drop-shadow(0 0 4px rgba(245, 158, 11, 0.95)) drop-shadow(0 0 10px rgba(245, 158, 11, 0.6))';
+        }
+
         el.addEventListener('click', (e) => {
           e.stopPropagation();
           onMarkerClick(cluster.matches[0]);
@@ -345,7 +366,7 @@ export function MapLibreEngine({
         }
       }
     }
-  }, [clusters, currentZoom, onMarkerClick]);
+  }, [clusters, currentZoom, onMarkerClick, followedTeamIdSet]);
 
   return <div ref={containerRef} className={className} />;
 }
