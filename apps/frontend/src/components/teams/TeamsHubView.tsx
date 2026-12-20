@@ -24,6 +24,7 @@ import type { LocationReference } from '@/lib/geo-utils';
 import { getTeamsHubShareUrl } from '@/lib/share-utils';
 import { useTeamsDirectory, useTeamSummaries } from '@/lib/use-league-stats';
 import { FollowTeamButton } from './FollowTeamButton';
+import { TeamPushSettingsPopover } from './TeamPushSettingsPopover';
 
 export interface TeamsHubViewProps {
   location: LocationReference;
@@ -80,9 +81,10 @@ function MatchLine({
 interface TeamCardProps {
   team: TeamSummary;
   onOpenTeam: (teamId: number) => void;
+  showPushButton?: boolean;
 }
 
-function TeamCard({ team, onOpenTeam }: TeamCardProps) {
+function TeamCard({ team, onOpenTeam, showPushButton = false }: TeamCardProps) {
   const standing = team.standing;
   const hasCup = team.competitions.length > 1;
   const league = team.primaryLeague;
@@ -188,15 +190,25 @@ function TeamCard({ team, onOpenTeam }: TeamCardProps) {
       </div>
 
       <div className="flex shrink-0 flex-col items-end justify-between self-stretch gap-2">
-        <FollowTeamButton
-          team={{
-            teamId: team.teamId,
-            name: team.name,
-            leagueId: team.primaryLeague.id,
-            leagueName: team.primaryLeague.name,
-          }}
-          size="icon"
-        />
+        <div className="flex items-center gap-1.5">
+          {showPushButton && (
+            <TeamPushSettingsPopover
+              teamId={team.teamId}
+              teamName={team.name}
+              size="icon"
+            />
+          )}
+
+          <FollowTeamButton
+            team={{
+              teamId: team.teamId,
+              name: team.name,
+              leagueId: team.primaryLeague.id,
+              leagueName: team.primaryLeague.name,
+            }}
+            size="icon"
+          />
+        </div>
 
         <ChevronRight className="h-4 w-4 text-muted-foreground opacity-50 transition group-hover:translate-x-0.5 group-hover:text-primary group-hover:opacity-100" />
       </div>
@@ -667,6 +679,7 @@ export function TeamsHubView({
                         key={`followed-${record.teamId}`}
                         team={summary}
                         onOpenTeam={handleOpenTeam}
+                        showPushButton
                       />
                     );
                   }
@@ -698,6 +711,11 @@ export function TeamsHubView({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
+                        <TeamPushSettingsPopover
+                          teamId={record.teamId}
+                          teamName={record.name}
+                          size="icon"
+                        />
                         <FollowTeamButton
                           team={{
                             teamId: record.teamId,

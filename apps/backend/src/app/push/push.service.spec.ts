@@ -2,7 +2,12 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { DRIZZLE_DB } from '../database/database.module';
-import { PushService } from './push.service';
+import {
+  formatTeamResultPushMessage,
+  isRecentMatchForResultPush,
+  parseValidResultScore,
+  PushService,
+} from './push.service';
 import * as webPushUtil from './web-push.util';
 
 interface MockDatabase {
@@ -536,6 +541,51 @@ describe('PushService', () => {
           venueId: 12,
         }),
       );
+    });
+  });
+
+  describe('Team Auto-Push helpers', () => {
+    it('parses valid result scores and rejects placeholders like 0:0', () => {
+      expect(parseValidResultScore('78:64')).toEqual({ homePts: 78, guestPts: 64 });
+      expect(parseValidResultScore(' 82 : 79 ')).toEqual({ homePts: 82, guestPts: 79 });
+      expect(parseValidResultScore('0:0')).toBeNull();
+      expect(parseValidResultScore('')).toBeNull();
+      expect(parseValidResultScore(null)).toBeNull();
+    });
+
+    it('enforces the 7-day anti-spam guard for result pushes', () => {
+      const now = new Date('2026-12-20T18:00:00Z');
+
+      expect(isRecentMatchForResultPush('2026-12-20', now)).toBe(true);
+      expect(isRecentMatchForResultPush('2026-12-14', now)).toBe(true);
+      expect(isRecentMatchForResultPush('2026-12-01', now)).toBe(false);
+      expect(isRecentMatchForResultPush(null, now)).toBe(false);
+    });
+
+    it('formats result push messages from the followed team perspective', () => {
+      const winMsg = formatTeamResultPushMessage({
+        followedTeamId: 306,
+        homeTeamId: 306,
+        homeTeamName: 'SV Pfrondorf',
+        guestTeamName: 'TV Derendingen',
+        homePts: 78,
+        guestPts: 64,
+      });
+
+      expect(winMsg.title).toContain('SV Pfrondorf gewinnt 78:64');
+      expect(winMsg.body).toContain('TV Derendingen');
+
+      const lossMsg = formatTeamResultPushMessage({
+        followedTeamId: 306,
+        homeTeamId: 102,
+        homeTeamName: 'MTV Stuttgart 2',
+        guestTeamName: 'SV Pfrondorf',
+        homePts: 80,
+        guestPts: 65,
+      });
+
+      expect(lossMsg.title).toContain('SV Pfrondorf verliert 80:65');
+      expect(lossMsg.body).toContain('MTV Stuttgart 2');
     });
   });
 });

@@ -291,6 +291,8 @@ export const systemSettings = pgTable('system_settings', {
 
 export type PushLeadTime = '1h' | '2h' | '1d';
 
+export type TeamPushEventType = 'kickoff' | 'result' | 'change';
+
 export const pushReminders = pgTable(
   'push_reminders',
   {
@@ -313,6 +315,57 @@ export const pushReminders = pgTable(
     uniqueIndex('push_reminders_endpoint_match_id_idx').on(table.endpoint, table.matchId),
     index('push_reminders_match_id_idx').on(table.matchId),
     index('push_reminders_reminder_sent_at_idx').on(table.reminderSentAt),
+  ]
+);
+
+export const teamPushSubscriptions = pgTable(
+  'team_push_subscriptions',
+  {
+    id: serial('id').primaryKey(),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    teamId: integer('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    notifyKickoff: boolean('notify_kickoff').default(true).notNull(),
+    leadTime: varchar('lead_time', { length: 8 })
+      .$type<PushLeadTime>()
+      .default('2h')
+      .notNull(),
+    notifyResults: boolean('notify_results').default(true).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('team_push_subscriptions_endpoint_team_id_idx').on(
+      table.endpoint,
+      table.teamId
+    ),
+    index('team_push_subscriptions_team_id_idx').on(table.teamId),
+  ]
+);
+
+export const teamPushDeliveries = pgTable(
+  'team_push_deliveries',
+  {
+    id: serial('id').primaryKey(),
+    endpoint: text('endpoint').notNull(),
+    matchId: integer('match_id')
+      .notNull()
+      .references(() => matches.id, { onDelete: 'cascade' }),
+    eventType: varchar('event_type', { length: 16 })
+      .$type<TeamPushEventType>()
+      .notNull(),
+    sentAt: timestamp('sent_at').defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('team_push_deliveries_endpoint_match_event_idx').on(
+      table.endpoint,
+      table.matchId,
+      table.eventType
+    ),
+    index('team_push_deliveries_match_id_idx').on(table.matchId),
   ]
 );
 

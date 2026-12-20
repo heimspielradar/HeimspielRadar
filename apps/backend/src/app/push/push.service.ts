@@ -9,14 +9,19 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or } from 'drizzle-orm';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import {
   matches,
   pushReminders,
   systemSettings,
+  teamPushDeliveries,
+  teamPushSubscriptions,
+  teams,
 } from '../database/schema';
+import type { PushLeadTime } from '../database/schema';
 import type { RegisterPushReminderDto } from './dto/register-push-reminder.dto';
+import type { RegisterTeamPushSubscriptionDto } from './dto/register-team-push-subscription.dto';
 import {
   generateVapidKeys,
   isReminderDue,
@@ -28,6 +33,104 @@ export interface MatchUpdateSnapshot {
   kickoffDate?: string | null;
   kickoffTime?: string | null;
   venueId?: number | null;
+  result?: string | null;
+  homeTeamId?: number | null;
+  guestTeamId?: number | null;
+  previousKickoffDate?: string | null;
+  previousKickoffTime?: string | null;
+  previousVenueId?: number | null;
+  previousResult?: string | null;
+}
+
+export const RESULT_PUSH_MAX_AGE_DAYS = 7;
+
+export function parseValidResultScore(
+  result?: string | null,
+): { homePts: number; guestPts: number } | null {
+  if (!result) {
+    return null;
+  }
+
+  const parsed = result.trim().match(/^(\d+)\s*:\s*(\d+)$/);
+
+  if (!parsed) {
+    return null;
+  }
+
+  const homePts = Number.parseInt(parsed[1], 10);
+  const guestPts = Number.parseInt(parsed[2], 10);
+
+  if (
+    !Number.isFinite(homePts) ||
+    !Number.isFinite(guestPts) ||
+    (homePts === 0 && guestPts === 0)
+  ) {
+    return null;
+  }
+
+  return { homePts, guestPts };
+}
+
+/**
+ * Anti-spam guard: Result pushes only fire for matches whose kickoffDate is at most 7 days old.
+ */
+export function isRecentMatchForResultPush(
+  kickoffDate?: string | null,
+  now: Date = new Date(),
+): boolean {
+  if (!kickoffDate || !/^\d{4}-\d{2}-\d{2}$/.test(kickoffDate.trim())) {
+    return false;
+  }
+
+  const matchDateMs = Date.parse(`${kickoffDate.trim()}T12:00:00Z`);
+
+  if (!Number.isFinite(matchDateMs)) {
+    return false;
+  }
+
+  const diffDays = (now.getTime() - matchDateMs) / (1000 * 60 * 60 * 24);
+
+  return diffDays >= -1 && diffDays <= RESULT_PUSH_MAX_AGE_DAYS;
+}
+
+export interface TeamResultPushMessage {
+  title: string;
+  body: string;
+}
+
+export function formatTeamResultPushMessage(params: {
+  followedTeamId: number;
+  homeTeamId: number;
+  homeTeamName: string;
+  guestTeamName: string;
+  homePts: number;
+  guestPts: number;
+}): TeamResultPushMessage {
+  const isHome = params.followedTeamId === params.homeTeamId;
+  const followedName = isHome ? params.homeTeamName : params.guestTeamName;
+  const opponentName = isHome ? params.guestTeamName : params.homeTeamName;
+  const teamPts = isHome ? params.homePts : params.guestPts;
+  const oppPts = isHome ? params.guestPts : params.homePts;
+  const scoreStr = `${params.homePts}:${params.guestPts}`;
+
+  if (teamPts > oppPts) {
+    return {
+      title: `🏀 Endstand: ${followedName} gewinnt ${scoreStr}`,
+      body: `Sieg gegen ${opponentName}! Tippe für Viertelstände & Boxscore.`,
+    };
+  }
+
+  if (teamPts < oppPts) {
+    return {
+      title: `🏀 Endstand: ${followedName} verliert ${scoreStr}`,
+      body: `Niederlage gegen ${opponentName}. Tippe für Viertelstände & Boxscore.`,
+    };
+  }
+
+  return {
+    title: `🏀 Endstand: ${params.homeTeamName} ${scoreStr} ${params.guestTeamName}`,
+    body: 'Tippe für Spielbericht, Viertelstände & Boxscore.',
+  };
 }
 
 export interface VapidPublicKeyResponse {
@@ -372,9 +475,337 @@ export class PushService implements OnModuleInit {
         }
       }
 
-      return { sent: sentCount, failed: failedCount };
+      const teamPushResult = await this.checkDueTeamSubscriptions(now);
+
+      return {
+        sent: sentCount + teamPushResult.sent,
+        failed: failedCount + teamPushResult.failed,
+      };
     } catch (err) {
       this.logger.error('Error during scheduled push reminder execution:', err);
+
+      return { sent: 0, failed: 0 };
+    }
+  }
+
+  async listTeamSubscriptions(endpoint?: string) {
+    if (!endpoint?.trim()) {
+      return [];
+    }
+
+    if (!this.db) {
+      throw new InternalServerErrorException('Database connection is not available.');
+    }
+
+    const rows = await this.db
+      .select({
+        id: teamPushSubscriptions.id,
+        teamId: teamPushSubscriptions.teamId,
+        teamName: teams.name,
+        notifyKickoff: teamPushSubscriptions.notifyKickoff,
+        leadTime: teamPushSubscriptions.leadTime,
+        notifyResults: teamPushSubscriptions.notifyResults,
+        updatedAt: teamPushSubscriptions.updatedAt,
+      })
+      .from(teamPushSubscriptions)
+      .leftJoin(teams, eq(teamPushSubscriptions.teamId, teams.id))
+      .where(eq(teamPushSubscriptions.endpoint, endpoint.trim()));
+
+    return rows;
+  }
+
+  async upsertTeamSubscription(dto: RegisterTeamPushSubscriptionDto) {
+    const endpoint = dto.subscription?.endpoint || dto.endpoint;
+    const p256dh = dto.subscription?.keys?.p256dh || dto.p256dh;
+    const auth = dto.subscription?.keys?.auth || dto.auth;
+
+    if (!dto.teamId || !Number.isFinite(Number(dto.teamId)) || Number(dto.teamId) <= 0) {
+      throw new BadRequestException('A valid teamId is required.');
+    }
+
+    const leadTime: PushLeadTime = dto.leadTime ?? '2h';
+
+    if (!['1h', '2h', '1d'].includes(leadTime)) {
+      throw new BadRequestException("Invalid leadTime. Expected '1h', '2h', or '1d'.");
+    }
+
+    if (!endpoint || !p256dh || !auth) {
+      throw new BadRequestException(
+        'Push subscription details (endpoint, p256dh, auth) are required.',
+      );
+    }
+
+    if (!this.db) {
+      throw new InternalServerErrorException('Database connection is not available.');
+    }
+
+    const team = await this.db.query.teams.findFirst({
+      where: eq(teams.id, Number(dto.teamId)),
+    });
+
+    if (!team) {
+      throw new NotFoundException(`Team with ID ${dto.teamId} not found.`);
+    }
+
+    const notifyKickoff = dto.notifyKickoff ?? true;
+    const notifyResults = dto.notifyResults ?? true;
+
+    if (!notifyKickoff && !notifyResults) {
+      await this.deleteTeamSubscription(team.id, endpoint);
+
+      return {
+        teamId: team.id,
+        notifyKickoff: false,
+        leadTime,
+        notifyResults: false,
+        deleted: true,
+      };
+    }
+
+    const now = new Date();
+
+    const [saved] = await this.db
+      .insert(teamPushSubscriptions)
+      .values({
+        endpoint,
+        p256dh,
+        auth,
+        teamId: team.id,
+        notifyKickoff,
+        leadTime,
+        notifyResults,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: [teamPushSubscriptions.endpoint, teamPushSubscriptions.teamId],
+        set: {
+          p256dh,
+          auth,
+          notifyKickoff,
+          leadTime,
+          notifyResults,
+          updatedAt: now,
+        },
+      })
+      .returning();
+
+    return {
+      id: saved.id,
+      teamId: saved.teamId,
+      teamName: team.name,
+      notifyKickoff: saved.notifyKickoff,
+      leadTime: saved.leadTime,
+      notifyResults: saved.notifyResults,
+    };
+  }
+
+  async deleteTeamSubscription(teamId: number, endpoint?: string) {
+    if (!teamId || !Number.isFinite(Number(teamId))) {
+      throw new BadRequestException('A valid teamId is required.');
+    }
+
+    if (!endpoint) {
+      throw new BadRequestException('Subscription endpoint is required.');
+    }
+
+    if (!this.db) {
+      throw new InternalServerErrorException('Database connection is not available.');
+    }
+
+    const deleted = await this.db
+      .delete(teamPushSubscriptions)
+      .where(
+        and(
+          eq(teamPushSubscriptions.teamId, Number(teamId)),
+          eq(teamPushSubscriptions.endpoint, endpoint),
+        ),
+      )
+      .returning();
+
+    return {
+      deleted: deleted.length > 0,
+      count: deleted.length,
+    };
+  }
+
+  async checkDueTeamSubscriptions(
+    now: Date = new Date(),
+  ): Promise<PushReminderCheckResult> {
+    if (!this.db || !this.vapidPublicKey || !this.vapidPrivateKey) {
+      return { sent: 0, failed: 0 };
+    }
+
+    try {
+      const subs = await this.db
+        .select()
+        .from(teamPushSubscriptions)
+        .where(eq(teamPushSubscriptions.notifyKickoff, true));
+
+      if (subs.length === 0) {
+        return { sent: 0, failed: 0 };
+      }
+
+      const teamIds = [...new Set(subs.map((s) => s.teamId))];
+
+      const candidateMatches = await this.db
+        .select({
+          id: matches.id,
+          homeTeamId: matches.homeTeamId,
+          guestTeamId: matches.guestTeamId,
+          kickoffDate: matches.kickoffDate,
+          kickoffTime: matches.kickoffTime,
+          result: matches.result,
+        })
+        .from(matches)
+        .where(
+          and(
+            isNull(matches.result),
+            or(
+              inArray(matches.homeTeamId, teamIds),
+              inArray(matches.guestTeamId, teamIds),
+            ),
+          ),
+        );
+
+      if (candidateMatches.length === 0) {
+        return { sent: 0, failed: 0 };
+      }
+
+      const candidateMatchIds = candidateMatches.map((m) => m.id);
+
+      const existingDeliveries = await this.db
+        .select({
+          endpoint: teamPushDeliveries.endpoint,
+          matchId: teamPushDeliveries.matchId,
+        })
+        .from(teamPushDeliveries)
+        .where(
+          and(
+            inArray(teamPushDeliveries.matchId, candidateMatchIds),
+            eq(teamPushDeliveries.eventType, 'kickoff'),
+          ),
+        );
+
+      const existingManualReminders = await this.db
+        .select({
+          endpoint: pushReminders.endpoint,
+          matchId: pushReminders.matchId,
+        })
+        .from(pushReminders)
+        .where(inArray(pushReminders.matchId, candidateMatchIds));
+
+      const deliveredKeys = new Set<string>([
+        ...existingDeliveries.map((d) => `${d.endpoint}|${d.matchId}`),
+        ...existingManualReminders.map((r) => `${r.endpoint}|${r.matchId}`),
+      ]);
+
+      let sentCount = 0;
+      let failedCount = 0;
+
+      for (const sub of subs) {
+        for (const candidate of candidateMatches) {
+          if (
+            candidate.homeTeamId !== sub.teamId &&
+            candidate.guestTeamId !== sub.teamId
+          ) {
+            continue;
+          }
+
+          const key = `${sub.endpoint}|${candidate.id}`;
+
+          if (deliveredKeys.has(key)) {
+            continue;
+          }
+
+          if (
+            !isReminderDue(
+              sub.leadTime,
+              candidate.kickoffDate,
+              candidate.kickoffTime,
+              now,
+            )
+          ) {
+            continue;
+          }
+
+          const fullMatch = await this.db.query.matches.findFirst({
+            where: eq(matches.id, candidate.id),
+            with: {
+              homeTeam: true,
+              guestTeam: true,
+              venue: true,
+            },
+          });
+
+          if (!fullMatch) {
+            continue;
+          }
+
+          const homeName = fullMatch.homeTeam?.name ?? 'Heimteam';
+          const guestName = fullMatch.guestTeam?.name ?? 'Gastteam';
+          const timeStr = fullMatch.kickoffTime || '15:00';
+          const venueName = fullMatch.venue?.name;
+
+          let title = `🏀 Anwurf bald: ${homeName} vs. ${guestName}`;
+
+          if (sub.leadTime === '1h') {
+            title = `🏀 In 1 Stunde Anwurf: ${homeName} vs. ${guestName}`;
+          } else if (sub.leadTime === '2h') {
+            title = `🏀 In 2 Stunden Anwurf: ${homeName} vs. ${guestName}`;
+          } else if (sub.leadTime === '1d') {
+            title = `🏀 Morgen Anwurf: ${homeName} vs. ${guestName}`;
+          }
+
+          const body = `Anwurf um ${timeStr} Uhr${venueName ? ` in ${venueName}` : ''}. Jetzt Vorbericht & Anfahrt prüfen!`;
+
+          const sendResult = await sendWebPushNotification({
+            subscription: {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload: {
+              title,
+              body,
+              matchId: candidate.id,
+              url: `/matches/${candidate.id}`,
+            },
+            vapidPublicKey: this.vapidPublicKey,
+            vapidPrivateKey: this.vapidPrivateKey,
+            vapidSubject: this.vapidSubject,
+          });
+
+          if (sendResult.expired) {
+            await this.db
+              .delete(teamPushSubscriptions)
+              .where(eq(teamPushSubscriptions.endpoint, sub.endpoint));
+
+            break;
+          }
+
+          if (sendResult.success) {
+            deliveredKeys.add(key);
+
+            await this.db
+              .insert(teamPushDeliveries)
+              .values({
+                endpoint: sub.endpoint,
+                matchId: candidate.id,
+                eventType: 'kickoff',
+                sentAt: new Date(),
+              })
+              .onConflictDoNothing();
+
+            sentCount += 1;
+          } else {
+            failedCount += 1;
+          }
+        }
+      }
+
+      return { sent: sentCount, failed: failedCount };
+    } catch (err) {
+      this.logger.error('Error during team push subscription cron execution:', err);
 
       return { sent: 0, failed: 0 };
     }
@@ -396,11 +827,8 @@ export class PushService implements OnModuleInit {
         .from(pushReminders)
         .where(inArray(pushReminders.matchId, matchIds));
 
-      if (activeReminders.length === 0) {
-        return 0;
-      }
-
       let notifiedCount = 0;
+      const notifiedChangeEndpoints = new Set<string>();
 
       for (const reminder of activeReminders) {
         const update = updates.find((u) => u.matchId === reminder.matchId);
@@ -492,15 +920,250 @@ export class PushService implements OnModuleInit {
             })
             .where(eq(pushReminders.id, reminder.id));
 
+          notifiedChangeEndpoints.add(`${reminder.endpoint}|${reminder.matchId}`);
           notifiedCount++;
         }
       }
 
-      return notifiedCount;
+      const teamNotifiedCount = await this.handleTeamSubscriptionMatchUpdates(
+        updates,
+        notifiedChangeEndpoints,
+      );
+
+      return notifiedCount + teamNotifiedCount;
     } catch (err) {
       this.logger.error('Error handling match updates for push reminders:', err);
 
       return 0;
     }
+  }
+
+  private async handleTeamSubscriptionMatchUpdates(
+    updates: MatchUpdateSnapshot[],
+    alreadyNotifiedChangeKeys: Set<string>,
+    now: Date = new Date(),
+  ): Promise<number> {
+    if (!this.db || !this.vapidPublicKey || !this.vapidPrivateKey) {
+      return 0;
+    }
+
+    const relevantTeamIds = new Set<number>();
+
+    for (const u of updates) {
+      if (u.homeTeamId && u.homeTeamId > 0) {
+        relevantTeamIds.add(u.homeTeamId);
+      }
+
+      if (u.guestTeamId && u.guestTeamId > 0) {
+        relevantTeamIds.add(u.guestTeamId);
+      }
+    }
+
+    if (relevantTeamIds.size === 0) {
+      return 0;
+    }
+
+    const subs = await this.db
+      .select()
+      .from(teamPushSubscriptions)
+      .where(inArray(teamPushSubscriptions.teamId, Array.from(relevantTeamIds)));
+
+    if (subs.length === 0) {
+      return 0;
+    }
+
+    const matchIds = [...new Set(updates.map((u) => u.matchId))];
+
+    const existingResultDeliveries = await this.db
+      .select({
+        endpoint: teamPushDeliveries.endpoint,
+        matchId: teamPushDeliveries.matchId,
+      })
+      .from(teamPushDeliveries)
+      .where(
+        and(
+          inArray(teamPushDeliveries.matchId, matchIds),
+          eq(teamPushDeliveries.eventType, 'result'),
+        ),
+      );
+
+    const deliveredResultKeys = new Set<string>(
+      existingResultDeliveries.map((d) => `${d.endpoint}|${d.matchId}`),
+    );
+
+    let notifiedCount = 0;
+
+    for (const update of updates) {
+      const matchingSubs = subs.filter(
+        (s) => s.teamId === update.homeTeamId || s.teamId === update.guestTeamId,
+      );
+
+      if (matchingSubs.length === 0) {
+        continue;
+      }
+
+      const dateChanged = Boolean(
+        update.previousKickoffDate &&
+          update.kickoffDate &&
+          update.kickoffDate !== update.previousKickoffDate,
+      );
+
+      const timeChanged = Boolean(
+        update.previousKickoffTime &&
+          update.kickoffTime &&
+          update.kickoffTime !== update.previousKickoffTime,
+      );
+
+      const venueChanged = Boolean(
+        update.previousVenueId != null &&
+          update.venueId != null &&
+          update.venueId !== update.previousVenueId,
+      );
+
+      const hadPreviousResult = Boolean(parseValidResultScore(update.previousResult));
+      const newParsedScore = parseValidResultScore(update.result);
+
+      const isNewRecentResult =
+        !hadPreviousResult &&
+        newParsedScore !== null &&
+        isRecentMatchForResultPush(update.kickoffDate, now);
+
+      if (!dateChanged && !timeChanged && !venueChanged && !isNewRecentResult) {
+        continue;
+      }
+
+      const fullMatch = await this.db.query.matches.findFirst({
+        where: eq(matches.id, update.matchId),
+        with: {
+          homeTeam: true,
+          guestTeam: true,
+          venue: true,
+        },
+      });
+
+      if (!fullMatch) {
+        continue;
+      }
+
+      const homeName = fullMatch.homeTeam?.name ?? 'Heim';
+      const guestName = fullMatch.guestTeam?.name ?? 'Gast';
+
+      // 1. Schedule / Venue change alert for subscribed teams
+      if (dateChanged || timeChanged || venueChanged) {
+        const details: string[] = [];
+
+        if (dateChanged || timeChanged) {
+          details.push(
+            `Neuer Termin: ${update.kickoffDate ?? ''} um ${update.kickoffTime ?? ''} Uhr`,
+          );
+        }
+
+        if (venueChanged) {
+          details.push(`Neue Halle: ${fullMatch.venue?.name ?? 'Verlegt'}`);
+        }
+
+        const changeTitle = `⚠️ Spieländerung: ${homeName} vs. ${guestName}`;
+        const changeBody = `${details.join(' • ')}. Tippe für aktuelle Details.`;
+
+        for (const sub of matchingSubs) {
+          if (!sub.notifyKickoff) {
+            continue;
+          }
+
+          const changeKey = `${sub.endpoint}|${update.matchId}`;
+
+          if (alreadyNotifiedChangeKeys.has(changeKey)) {
+            continue;
+          }
+
+          const sendResult = await sendWebPushNotification({
+            subscription: {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload: {
+              title: changeTitle,
+              body: changeBody,
+              matchId: update.matchId,
+              url: `/matches/${update.matchId}`,
+            },
+            vapidPublicKey: this.vapidPublicKey,
+            vapidPrivateKey: this.vapidPrivateKey,
+            vapidSubject: this.vapidSubject,
+          });
+
+          if (sendResult.expired) {
+            await this.db
+              .delete(teamPushSubscriptions)
+              .where(eq(teamPushSubscriptions.endpoint, sub.endpoint));
+          } else if (sendResult.success) {
+            alreadyNotifiedChangeKeys.add(changeKey);
+            notifiedCount += 1;
+          }
+        }
+      }
+
+      // 2. Final result push (strictly for newly entered results <= 7 days old)
+      if (isNewRecentResult && newParsedScore) {
+        for (const sub of matchingSubs) {
+          if (!sub.notifyResults) {
+            continue;
+          }
+
+          const resultKey = `${sub.endpoint}|${update.matchId}`;
+
+          if (deliveredResultKeys.has(resultKey)) {
+            continue;
+          }
+
+          const { title, body } = formatTeamResultPushMessage({
+            followedTeamId: sub.teamId,
+            homeTeamId: fullMatch.homeTeamId,
+            homeTeamName: homeName,
+            guestTeamName: guestName,
+            homePts: newParsedScore.homePts,
+            guestPts: newParsedScore.guestPts,
+          });
+
+          const sendResult = await sendWebPushNotification({
+            subscription: {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
+            payload: {
+              title,
+              body,
+              matchId: update.matchId,
+              url: `/matches/${update.matchId}`,
+            },
+            vapidPublicKey: this.vapidPublicKey,
+            vapidPrivateKey: this.vapidPrivateKey,
+            vapidSubject: this.vapidSubject,
+          });
+
+          if (sendResult.expired) {
+            await this.db
+              .delete(teamPushSubscriptions)
+              .where(eq(teamPushSubscriptions.endpoint, sub.endpoint));
+          } else if (sendResult.success) {
+            deliveredResultKeys.add(resultKey);
+
+            await this.db
+              .insert(teamPushDeliveries)
+              .values({
+                endpoint: sub.endpoint,
+                matchId: update.matchId,
+                eventType: 'result',
+                sentAt: new Date(),
+              })
+              .onConflictDoNothing();
+
+            notifiedCount += 1;
+          }
+        }
+      }
+    }
+
+    return notifiedCount;
   }
 }

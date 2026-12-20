@@ -11,6 +11,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { RegisterPushReminderDto } from './dto/register-push-reminder.dto';
+import { RegisterTeamPushSubscriptionDto } from './dto/register-team-push-subscription.dto';
 import { PushService } from './push.service';
 
 @Controller('push')
@@ -38,5 +39,28 @@ export class PushController {
     const endpoint = queryEndpoint || bodyEndpoint;
 
     return await this.pushService.deleteReminder(matchId, endpoint);
+  }
+
+  @Get('team-subscriptions')
+  async listTeamSubscriptions(@Query('endpoint') endpoint?: string) {
+    return await this.pushService.listTeamSubscriptions(endpoint);
+  }
+
+  @Post('team-subscriptions')
+  @HttpCode(HttpStatus.CREATED)
+  async upsertTeamSubscription(@Body() dto: RegisterTeamPushSubscriptionDto) {
+    return await this.pushService.upsertTeamSubscription(dto);
+  }
+
+  @Delete('team-subscriptions/:teamId')
+  @HttpCode(HttpStatus.OK)
+  async deleteTeamSubscription(
+    @Param('teamId', ParseIntPipe) teamId: number,
+    @Query('endpoint') queryEndpoint?: string,
+    @Body('endpoint') bodyEndpoint?: string,
+  ) {
+    const endpoint = queryEndpoint || bodyEndpoint;
+
+    return await this.pushService.deleteTeamSubscription(teamId, endpoint);
   }
 }

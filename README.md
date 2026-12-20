@@ -78,6 +78,7 @@ heimspielradar/
 - **Echte Hintergrund-Zustellung & Cold-Start Wakeup:** Synchroner Service Worker Push-Handler auf Zeile 1 von `sw.js` (ohne asynchronen AMD-Loader-Wrapper) und RFC 8030 High-Urgency Header (`Urgency: high`) garantieren sofortige Push-Zustellung und Thread-Wakeup auch bei beendeter PWA. Beim Antippen wird direkt die Spiel-Detailansicht (`/matches/:id`) fokussiert.
 - **Geplante Tip-Off-Reminder:** NestJS-Cronjob (alle 5 Minuten, Zeitzone `Europe/Berlin`) für Erinnerungen `1h`, `2h` vor Spielbeginn oder `1d` am Vorabend um 18:00 Uhr. Gated über `ENABLE_CRON_SYNC` / `DISABLE_CRON` gegen Doppel-Ausführung im Multi-Container-Setup (`heimspielradar-api` vs. `heimspielradar-admin`).
 - **Echtzeit-Meldung bei Spielverlegungen:** Automatische Push-Zustellung bei Termin-, Anwurfzeit- oder Hallenänderungen im DBB-Sync (`ScraperService`) mit intelligentem Snapshot-Vergleich und Zurücksetzen des Erinnerungs-Status bei Verschiebung in die Zukunft.
+- **Team Auto-Push (`team_push_subscriptions` & `team_push_deliveries`):** Nutzer können pro gefolgtem Team über ein Glocken-Popover (`🔔`) automatische Tip-Off-Erinnerungen (`1h`/`2h`/`1d`), Verlegungs-Alerts und sofortige **Endergebnis-Pushes** (mit 7-Tage-Anti-Spam-Guard und Deduplizierung gegen Einzelspiel-Reminder) für alle Liga- und Pokalspiele aktivieren und unter `/settings/notifications` verwalten.
 - **Auto-Pruning:** Automatisches Bereinigen abgelaufener Abonnements bei Push-Service HTTP `404` / `410`.
 
 ### 9. Moderations- & Submissions-Lifecycle (`SubmissionsModule`)

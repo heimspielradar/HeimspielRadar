@@ -544,4 +544,57 @@ test.describe('Teams Hub & Canonical Team Detail (/teams & /teams/:teamId)', () 
     await expect.poll(() => teamIdsRequests.length).toBeGreaterThan(0);
     expect(teamIdsRequests[0]).toContain('teamIds=102');
   });
+
+  test('configures Team Auto-Push via bell popover and manages active subscription in /settings/notifications', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'Notification', {
+        value: {
+          permission: 'granted',
+          requestPermission: () => Promise.resolve('granted'),
+        },
+        configurable: true,
+      });
+    });
+
+    await page.route('**/api/push/vapid-public-key', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ publicKey: '' }),
+      }),
+    );
+
+    await page.route('**/api/push/team-subscriptions**', (route) =>
+      route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 1, teamId: 102, notifyKickoff: true, leadTime: '1h', notifyResults: true }),
+      }),
+    );
+
+    await page.goto('/teams/102');
+
+    const pushBtn = page.getByTestId('team-push-btn-102');
+    await expect(pushBtn).toBeVisible();
+    await expect(pushBtn).toHaveAttribute('aria-pressed', 'false');
+    await pushBtn.click();
+
+    const modal = page.getByTestId('team-push-modal');
+    await expect(modal).toBeVisible();
+    await modal.getByTestId('team-push-lead-1h').click();
+    await modal.getByTestId('team-push-save-btn').click();
+
+    await expect(modal).toBeHidden();
+    await expect(pushBtn).toHaveAttribute('aria-pressed', 'true');
+
+    // Verify active Team Auto-Push entry appears in /settings/notifications
+    await page.goto('/settings/notifications');
+    const section = page.getByTestId('settings-team-push-section');
+    await expect(section).toBeVisible();
+    await expect(section.getByTestId('settings-team-push-102')).toBeVisible();
+    await expect(section).toContainText('MTV Stuttgart 2');
+    await expect(section).toContainText('Endstand');
+  });
 });

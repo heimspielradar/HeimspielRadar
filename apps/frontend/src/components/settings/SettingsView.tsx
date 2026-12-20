@@ -35,6 +35,7 @@ import {
   requestNotificationPermission,
 } from '@/lib/push-notification';
 import { getLeadTimeLabel, useReminders } from '@/lib/reminder-storage';
+import { useTeamPushSubscriptions } from '@/lib/team-push-storage';
 import { useStorageUsage } from '@/lib/storage-usage';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
 import { useOnlineStatus, useTheme } from '@/hooks';
@@ -78,6 +79,12 @@ export function SettingsView({
   const { theme, setTheme } = useTheme();
   const isOnline = useOnlineStatus();
   const { reminders, removeReminder, clearAllReminders } = useReminders();
+
+  const {
+    preferences: teamPushPrefs,
+    removePreference: removeTeamPush,
+  } = useTeamPushSubscriptions();
+
   const { isStandalone, canPromptInstall, isIosSafari, triggerInstall } = usePwaInstall();
   const storageUsage = useStorageUsage();
 
@@ -420,6 +427,84 @@ export function SettingsView({
                         Alle Erinnerungen entfernen
                       </button>
                     )}
+                  </div>
+                )}
+              </Card>
+
+              {/* Aktive Team Auto-Push Abos Section */}
+              <Card
+                className="p-4 sm:p-5 space-y-4 border-border/80 bg-card/60 backdrop-blur-sm"
+                data-testid="settings-team-push-section"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-sm font-bold text-foreground">
+                      Team Auto-Push
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Automatische Tip-Off-, Verlegungs- & Ergebnis-Pushes für deine Teams.
+                    </p>
+                  </div>
+
+                  <Badge
+                    variant="secondary"
+                    className={`text-[10px] px-2 py-0 ${
+                      teamPushPrefs.length > 0
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                        : 'text-muted-foreground'
+                    }`}
+                  >
+                    {teamPushPrefs.length} aktiv
+                  </Badge>
+                </div>
+
+                {teamPushPrefs.length === 0 ? (
+                  <div className="rounded-xl border border-border/60 bg-background/50 p-3 text-xs text-muted-foreground">
+                    <p>Keine aktiven Team Auto-Push-Abos vorhanden.</p>
+                    <p className="text-[11px] mt-1 text-muted-foreground/80">
+                      Klicke auf das Glocken-Symbol neben einem Team, um alle Spiele & Endstände automatisch zu abonnieren.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {teamPushPrefs.map((pref) => (
+                      <div
+                        key={pref.teamId}
+                        data-testid={`settings-team-push-${pref.teamId}`}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-background/50 p-2.5 text-xs"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="font-semibold text-foreground truncate">
+                            {pref.teamName}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            {pref.notifyKickoff && (
+                              <span className="inline-flex items-center rounded bg-primary/10 border border-primary/25 px-1.5 py-0 font-mono text-primary">
+                                Tip-Off ({getLeadTimeLabel(pref.leadTime)})
+                              </span>
+                            )}
+                            {pref.notifyResults && (
+                              <span className="inline-flex items-center rounded bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0 font-mono text-emerald-600 dark:text-emerald-400">
+                                Endstand
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          title="Team Auto-Push deaktivieren"
+                          aria-label={`Auto-Push für ${pref.teamName} deaktivieren`}
+                          onClick={() => {
+                            void removeTeamPush(pref.teamId);
+                          }}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/15 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </Card>
