@@ -17,6 +17,7 @@ export interface Team {
   shortName?: string;
   clubId?: number;
   primaryVenueId?: number | null;
+  isWithdrawn?: boolean;
 }
 
 export interface TeamSuggestion {
@@ -89,6 +90,8 @@ export interface Match {
   featuredReason?: string | null;
   featuredMeta?: TopMatchMeta | null;
   distanceKm?: number;
+  isWithdrawn?: boolean;
+  isCancelled?: boolean;
 }
 
 export interface PaginatedMatchesResponse {

@@ -296,6 +296,18 @@ export function MatchScoutingSection({
         </div>
       ) : (
         <div className="mt-4 space-y-5">
+          {detail?.standing?.isWithdrawn && (
+            <div
+              data-testid="scouting-withdrawn-notice"
+              className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-800 dark:text-rose-200"
+            >
+              <span className="font-bold">Zurückgezogene Mannschaft:</span>{' '}
+              {brief.teamName} hat beim DBB zurückgezogen (Verzicht). Alle
+              offiziellen Tabellen- und Teamstatistiken wurden daher auf 0
+              gesetzt.
+            </div>
+          )}
+
           {/* Team KPI Strip */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             <div className="rounded-xl border border-border/60 bg-background/70 p-2.5 text-center">

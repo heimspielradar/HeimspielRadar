@@ -586,6 +586,26 @@ export function MatchDetailView({
             />
           ) : (
             <>
+              {(match.isWithdrawn || match.isCancelled) && (
+                <div
+                  data-testid="match-withdrawn-banner"
+                  className="mt-4 rounded-2xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-800 dark:text-rose-200"
+                >
+                  <div className="font-bold">
+                    {match.isWithdrawn
+                      ? '⚠️ Spiel findet nicht statt (Mannschaft zurückgezogen)'
+                      : '⚠️ Spiel abgesagt'}
+                  </div>
+                  <p className="mt-1 text-[11px] opacity-90">
+                    {match.homeTeam?.isWithdrawn
+                      ? `${match.homeTeam.name} hat aus dem Wettbewerb zurückgezogen (DBB Verzicht). Alle offenen Spiele und Tabellenwerte wurden annulliert.`
+                      : match.guestTeam?.isWithdrawn
+                        ? `${match.guestTeam.name} hat aus dem Wettbewerb zurückgezogen (DBB Verzicht). Alle offenen Spiele und Tabellenwerte wurden annulliert.`
+                        : 'Dieses Spiel ist beim DBB als Verzicht / abgesagt markiert und wird nicht ausgetragen.'}
+                  </p>
+                </div>
+              )}
+
               <MatchPreGamePreview
                 match={match}
                 stats={matchStats}

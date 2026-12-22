@@ -1668,6 +1668,7 @@ export class LeagueStatsService {
         ppg: games > 0 ? round1(pointsFor / games) : 0,
         oppg: games > 0 ? round1(pointsAgainst / games) : 0,
         form: matchedTeam ? (overallFormByTeamId.get(matchedTeam.id) ?? []) : [],
+        isWithdrawn: Boolean(entry.team?.verzicht) || undefined,
       };
     });
   }

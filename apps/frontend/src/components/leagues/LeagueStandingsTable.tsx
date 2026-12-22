@@ -217,6 +217,15 @@ export function LeagueStandingsTable({
                           </span>
                         )}
 
+                        {row.isWithdrawn && (
+                          <span
+                            title="Mannschaft hat aus dem Wettbewerb zurückgezogen (DBB Verzicht)"
+                            className="shrink-0 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300"
+                          >
+                            Zurückgezogen
+                          </span>
+                        )}
+
                         {isClickable && (
                           <ChevronRight className="hidden h-3 w-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 sm:inline-block" />
                         )}

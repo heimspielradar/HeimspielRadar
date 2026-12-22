@@ -432,6 +432,16 @@ export function TeamDetailView({
                           {detail.team.name}
                         </h1>
 
+                        {detail.standing?.isWithdrawn && (
+                          <Badge
+                            variant="outline"
+                            data-testid="team-withdrawn-badge"
+                            className="border-rose-500/40 bg-rose-500/15 text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300"
+                          >
+                            Zurückgezogen
+                          </Badge>
+                        )}
+
                         <FollowTeamButton
                           team={{
                             teamId: detail.team.id,
@@ -597,7 +607,7 @@ export function TeamDetailView({
                     ? detail.allCompetitionMatches
                     : detail.matches
                 )
-                  .filter((m) => !m.result)
+                  .filter((m) => !m.result && !m.isWithdrawn && !m.isCancelled)
                   .sort(compareMatchesChronologically);
 
                 const nextMatch = upcoming[0];

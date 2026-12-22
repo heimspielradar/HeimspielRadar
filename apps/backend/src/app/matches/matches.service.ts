@@ -21,6 +21,17 @@ import {
   venues,
 } from '../database/schema';
 
+export interface DbbRawMatchFlags {
+  verzicht?: boolean;
+  abgesagt?: boolean;
+  homeTeam?: { verzicht?: boolean };
+  guestTeam?: { verzicht?: boolean };
+}
+
+export interface DbbRawTeamFlags {
+  verzicht?: boolean;
+}
+
 export interface RelationalMatchRow {
   match: {
     id: number;
@@ -41,6 +52,7 @@ export interface RelationalMatchRow {
     featuredUntil?: Date | null;
     featuredReason?: string | null;
     featuredMeta?: unknown;
+    rawData?: unknown;
   };
   league?: {
     id: number;
@@ -60,6 +72,7 @@ export interface RelationalMatchRow {
     name: string;
     shortName?: string | null;
     clubId?: number | null;
+    rawData?: unknown;
   };
   guestTeam: {
     id: number;
@@ -67,6 +80,7 @@ export interface RelationalMatchRow {
     name: string;
     shortName?: string | null;
     clubId?: number | null;
+    rawData?: unknown;
   };
   venue?: {
     id: number;
@@ -470,6 +484,27 @@ export class MatchesService {
       distanceKm = Number(row.distanceKm);
     }
 
+    // SAFETY: DB jsonb raw_data stores DBB match/team payloads with optional verzicht/abgesagt flags
+    const matchRaw = (row.match.rawData as DbbRawMatchFlags | null | undefined) ?? null;
+    // SAFETY: DB jsonb raw_data stores DBB team payload with optional verzicht flag
+    const homeRaw = (row.homeTeam.rawData as DbbRawTeamFlags | null | undefined) ?? null;
+    // SAFETY: DB jsonb raw_data stores DBB team payload with optional verzicht flag
+    const guestRaw = (row.guestTeam.rawData as DbbRawTeamFlags | null | undefined) ?? null;
+
+    const homeWithdrawn = Boolean(
+      matchRaw?.homeTeam?.verzicht || homeRaw?.verzicht
+    );
+
+    const guestWithdrawn = Boolean(
+      matchRaw?.guestTeam?.verzicht || guestRaw?.verzicht
+    );
+
+    const isWithdrawn = Boolean(
+      matchRaw?.verzicht || homeWithdrawn || guestWithdrawn
+    );
+
+    const isCancelled = Boolean(matchRaw?.abgesagt);
+
     return {
       id: row.match.id,
       leagueId: row.match.leagueId,
@@ -484,6 +519,7 @@ export class MatchesService {
         name: row.homeTeam.name,
         shortName: row.homeTeam.shortName ?? undefined,
         clubId: row.homeTeam.clubId ?? undefined,
+        isWithdrawn: homeWithdrawn || undefined,
       },
       guestTeam: {
         id: row.guestTeam.id,
@@ -491,6 +527,7 @@ export class MatchesService {
         name: row.guestTeam.name,
         shortName: row.guestTeam.shortName ?? undefined,
         clubId: row.guestTeam.clubId ?? undefined,
+        isWithdrawn: guestWithdrawn || undefined,
       },
       venue: row.venue
         ? {
@@ -522,6 +559,8 @@ export class MatchesService {
       // SAFETY: DB jsonb featured_meta stores TopMatchMeta
       featuredMeta: (row.match.featuredMeta as TopMatchMeta) ?? undefined,
       distanceKm,
+      isWithdrawn: isWithdrawn || undefined,
+      isCancelled: isCancelled || undefined,
     };
   }
 

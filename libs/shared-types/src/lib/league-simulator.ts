@@ -104,6 +104,10 @@ export function parseMatchScore(
 }
 
 export function isMatchOpenForSimulation(match: Match): boolean {
+  if (match.isWithdrawn || match.isCancelled) {
+    return false;
+  }
+
   return parseMatchScore(match.result) === null;
 }
 
