@@ -31,6 +31,7 @@ export interface StandingsRow {
   ppg: number;
   oppg: number;
   form: FormResult[];
+  isWithdrawn?: boolean;
 }
 
 export interface RankHistoryPoint {
