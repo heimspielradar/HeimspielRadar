@@ -629,12 +629,11 @@ export function FilterBar({
         )}
       </aside>
 
-      {/* 2. BOTTOM QUICK-FILTER AREA (Hidden when a venue/match modal is active to prevent any overlap) */}
+      {/* 2. QUICK-FILTER OVERLAY (Mobile: Google-Maps-style Floating Top Overlay; Desktop: Bottom Docked Pill) */}
       {!hasSelectedVenue && (
-        /* NATIVE DOCKED BOTTOM SHEET PEEK (Apple Maps standard) */
         <div
           data-testid="bottom-filter-bar"
-          className="fixed md:absolute bottom-0 inset-x-0 md:bottom-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-30 flex flex-col items-center w-full md:max-w-xl pointer-events-none"
+          className="absolute top-2.5 inset-x-2.5 md:top-auto md:bottom-4 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 z-30 flex flex-col items-center w-auto md:w-full md:max-w-xl pointer-events-none"
         >
           {/* Desktop Quick Date Popover */}
           {desktopPopover === 'date' && (
@@ -748,19 +747,8 @@ export function FilterBar({
           <div
             onTouchStart={handleBarTouchStart}
             onTouchMove={handleBarTouchMove}
-            className="pointer-events-auto w-full md:rounded-2xl rounded-t-[28px] border-t md:border border-border bg-card/95 shadow-2xl backdrop-blur-2xl px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))] md:py-2.5 ring-1 ring-border/20 transition-all"
+            className="pointer-events-auto w-full rounded-2xl border border-border/80 bg-card/90 md:bg-card/95 shadow-xl md:shadow-2xl backdrop-blur-xl md:backdrop-blur-2xl px-2.5 py-2 md:px-4 md:py-2.5 ring-1 ring-border/20 transition-all"
           >
-            {/* Native Drag Handle for Mobile */}
-            <button
-              type="button"
-              onTouchStart={handleBarTouchStart}
-              onTouchMove={handleBarTouchMove}
-              onClick={() => setIsMobileSheetOpen(true)}
-              className="md:hidden flex w-full flex-col items-center pt-0.5 pb-2 text-muted-foreground hover:text-foreground transition touch-none cursor-grab active:cursor-grabbing"
-              aria-label="Filter & Suche nach oben ziehen oder öffnen"
-            >
-              <div className="h-1.5 w-12 rounded-full bg-muted-foreground/40" />
-            </button>
 
             {/* Row 1: Native Search Capsule & Filter Trigger */}
             <div className="flex items-center gap-2">

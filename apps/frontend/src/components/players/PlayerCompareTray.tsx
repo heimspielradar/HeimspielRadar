@@ -27,7 +27,7 @@ export function PlayerCompareTray({
   return (
     <div
       data-testid="player-compare-tray"
-      className="fixed bottom-3 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-primary/40 bg-card/95 p-2.5 shadow-xl backdrop-blur-md print:hidden"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-3 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2 rounded-2xl border border-primary/40 bg-card/95 p-2.5 shadow-xl backdrop-blur-md print:hidden"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">

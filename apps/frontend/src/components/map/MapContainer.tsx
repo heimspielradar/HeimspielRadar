@@ -72,7 +72,7 @@ export function MapContainer({
           type="button"
           onClick={onLocateUser}
           disabled={isLocating}
-          className="absolute top-[5.75rem] left-3 z-20 flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-card/95 text-foreground shadow-md backdrop-blur-md transition-all hover:bg-muted active:scale-95 disabled:opacity-60 cursor-pointer"
+          className="absolute bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 md:bottom-auto md:right-auto md:top-[5.75rem] md:left-3 z-20 flex h-10 w-10 md:h-8 md:w-8 items-center justify-center rounded-full md:rounded-lg border border-border bg-card/95 text-foreground shadow-lg md:shadow-md backdrop-blur-md transition-all hover:bg-muted active:scale-95 disabled:opacity-60 cursor-pointer"
           title="Auf meinen Standort zentrieren"
           aria-label="Auf meinen Standort zentrieren"
         >

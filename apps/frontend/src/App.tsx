@@ -1,7 +1,9 @@
 import * as React from 'react';
 import {
   Calendar,
+  List,
   Loader2,
+  Map as MapIcon,
   MapPin,
   RotateCcw,
   SlidersHorizontal,
@@ -21,7 +23,11 @@ import { PlayerCompareView } from '@/components/players/PlayerCompareView';
 import { PlayerProfileView } from '@/components/players/PlayerProfileView';
 import { PlayersHubView } from '@/components/players/PlayersHubView';
 import { TeamsHubView } from '@/components/teams';
-import { AppHeader, NavigationDrawer } from '@/components/navigation';
+import {
+  AppHeader,
+  MobileBottomNav,
+  NavigationDrawer,
+} from '@/components/navigation';
 import { MapContainer } from '@/components/map';
 import { groupMatchesByVenue, isSameVenue } from '@/components/map/map-utils';
 import {
@@ -309,6 +315,21 @@ function MainView({
               mapHeightClassName="w-full h-full"
             />
 
+            {/* Mobile Floating Map/List Toggle Pill (above MobileBottomNav) */}
+            {!selectedMatch?.venue && (
+              <div className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+                <button
+                  type="button"
+                  data-testid="mobile-radar-view-toggle"
+                  onClick={() => actions.setFilters({ viewMode: 'list' })}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/95 px-4 py-2 text-xs font-bold text-foreground shadow-lg backdrop-blur-xl transition hover:bg-card active:scale-95 cursor-pointer"
+                >
+                  <List className="h-3.5 w-3.5 text-primary" />
+                  <span>Liste ({matches.length})</span>
+                </button>
+              </div>
+            )}
+
             {/* Venue Details Modal / Bottom Sheet (Zero overlap with bottom bar) */}
             <VenueModal
               selectedMatch={selectedMatch}
@@ -319,7 +340,19 @@ function MainView({
           </div>
         ) : (
           /* Full-Screen Scrollable List View */
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-28 pb-24 md:py-5 sm:px-6">
+            {/* Mobile Floating Back-to-Map Pill */}
+            <div className="md:hidden fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-30 pointer-events-auto">
+              <button
+                type="button"
+                data-testid="mobile-radar-view-toggle"
+                onClick={() => actions.setFilters({ viewMode: 'map' })}
+                className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-lg transition hover:brightness-110 active:scale-95 cursor-pointer"
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                <span>Karte</span>
+              </button>
+            </div>
             <div className="mx-auto max-w-4xl space-y-4">
               {/* Active Filter Summary Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/60 p-3 text-xs">
@@ -654,6 +687,12 @@ function AppContent() {
       <PlayerCompareTray
         currentPath={currentPath}
         onNavigate={(path) => navigate(path)}
+      />
+
+      <MobileBottomNav
+        currentPath={currentPath}
+        onNavigate={(path) => navigate(path)}
+        onOpenMore={() => setIsNavDrawerOpen(true)}
       />
     </>
   );
