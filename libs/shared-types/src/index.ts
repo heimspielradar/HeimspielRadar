@@ -7,3 +7,5 @@ export * from './lib/league-stats.types';
 export * from './lib/match-query';
 
 export * from './lib/match-prediction';
+
+export * from './lib/league-simulator';
