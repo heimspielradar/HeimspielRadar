@@ -29,16 +29,15 @@ Execute all branch creation, file edits, builds, and tests inside an isolated Gi
    test -f .env.local && ln -s ../../.env.local .worktrees/issue-<issue-id>/.env.local
    ```
 4. **Execution Path**:
-   Set `Cwd` on all subsequent `run_command` calls and target all file edits to:
-   `/Users/dimi/Documents/git/sundayleague/.worktrees/issue-<issue-id>`
+   Target all file edits and commands to `/Users/dimi/Documents/git/sundayleague/.worktrees/issue-<issue-id>`.
 
 ---
 
 ## 2. Implementation & Co-Change Rules
 
-- Read [**`CODING_STANDARDS.md`**](../../CODING_STANDARDS.md), [**`GLOSSARY.md`**](../../GLOSSARY.md), and [**`docs/adr/`**](../../docs/adr/) before writing code.
+- Read [**`CODING_STANDARDS.md`**](../../CODING_STANDARDS.md), [**`GLOSSARY.md`**](../../GLOSSARY.md), and relevant [**`docs/adr/`**](../../docs/adr/) before writing code.
 - **Adding or Updating npm Dependencies Inside a Worktree**:
-  Because `node_modules` is symlinked to the root repository, running `npm install` directly against the symlink mutates the root `node_modules` and prunes packages from `package-lock.json`. When modifying `package.json`, update `package-lock.json` safely:
+  Because `node_modules` is symlinked to the root repository, update `package-lock.json` safely without mutating the root `node_modules`:
   ```bash
   rm -f node_modules
   npm install --package-lock-only --ignore-scripts
@@ -46,7 +45,7 @@ Execute all branch creation, file edits, builds, and tests inside an isolated Gi
   ln -s ../../node_modules node_modules
   ```
 - **Modifying Database Schema (`apps/backend/src/app/database/schema.ts`)**:
-  `DatabaseModule.onModuleInit` runs SQL migrations from `drizzle/migrations/` on startup. Whenever `schema.ts` is modified, generate and verify the migration inside the worktree:
+  Always generate and verify the Drizzle SQL migration inside the worktree:
   ```bash
   npm run db:generate
   npm run db:check
@@ -54,33 +53,34 @@ Execute all branch creation, file edits, builds, and tests inside an isolated Gi
 
 ---
 
-## 3. Quality Gates (Executed Inside `.worktrees/issue-<issue-id>`)
+## 3. Quality Gates (Inside `.worktrees/issue-<issue-id>`)
 
-1. **Oxlint & Anti-Slop Check**:
+1. **Oxlint & TypeScript**:
    ```bash
    npx oxlint
+   npm run typecheck
    ```
-   *(Completion criterion: exits with code 0, zero errors and zero warnings.)*
 2. **Schema & Lockfile Checks** (when `schema.ts` or `package.json` changed):
    ```bash
    npm run db:check
    npm run lockfile:check
    ```
-3. **Build & Backend Unit Tests**:
+3. **Unit Tests & Build**:
    ```bash
    npm run test:backend
+   npm run test:frontend
    npm run build
    ```
-4. **Local Visual & Interactive Verification with Playwright** (mandatory when `apps/frontend/` is modified):
-   - **Step 1 (Interactive E2E Verification)**: Add or update a Playwright test in `e2e/` that exercises the implemented feature or bugfix, and run it on a worktree-specific port so Playwright boots this worktree's own Vite server:
-     ```bash
-     PLAYWRIGHT_PORT=42<issue-id> npm run test:e2e
-     ```
-   - **Step 2 (Visual Self-Check via `view_file`)**: Capture Desktop (`1280x800`) and Mobile (`390x844`) screenshots (e.g. `test-results/verify-desktop-chromium.png` and `test-results/verify-mobile-chromium.png`) and inspect both PNG files using `view_file` to verify 100% map geometry, `100dvh` scroll-lock, and overlay stacking (`isolate z-0`).
+4. **Targeted Playwright E2E** (when `apps/frontend/` interaction flows changed):
+   Add or update a Playwright test in `e2e/` and run the relevant spec(s) on a worktree-specific port:
+   ```bash
+   PLAYWRIGHT_PORT=42<issue-id> npx playwright test e2e/<relevant-spec>.spec.ts
+   ```
+   *(Do **not** capture or upload PR screenshots unless explicitly requested.)*
 
 ---
 
-## 4. Commit & Pull Request Submission
+## 4. Commit, Pull Request & Auto-Merge
 
 From within `.worktrees/issue-<issue-id>`:
 1. Stage and commit using Conventional Commits referencing the issue:
@@ -88,12 +88,10 @@ From within `.worktrees/issue-<issue-id>`:
    git add .
    git commit -m "feat(<scope>): <concise description> (closes #<id>)"
    ```
-2. Push the branch and open a Pull Request:
+2. Push, open PR, enable auto-merge (no `--delete-branch` because of Merge Queue), and add to the Kanban Board:
    ```bash
    git push -u origin feat/issue-<id>-<slug>
-   # If frontend UI was modified, upload captured screenshots to GitHub release pr-assets:
-   gh release upload pr-assets test-results/<name>-desktop.png test-results/<name>-mobile.png --clobber
-   gh pr create \
+   PR_URL=$(gh pr create \
      --title "feat(<scope>): <title> (closes #<id>)" \
      --body "## Summary
    Resolves #<id>.
@@ -101,20 +99,18 @@ From within `.worktrees/issue-<issue-id>`:
    ## Changes Made
    - <bullet points of key changes>
 
-   ## Visual Evidence
-   | Desktop (1280x800) | Mobile (390x844) |
-   |---|---|
-   | ![Desktop](https://github.com/TheCodeOne/HeimspielRadar/releases/download/pr-assets/<name>-desktop.png) | ![Mobile](https://github.com/TheCodeOne/HeimspielRadar/releases/download/pr-assets/<name>-mobile.png) |
-
    ## Verification
    - [x] \`npx oxlint\` passes with 0 errors
    - [x] \`npm run typecheck\` passes cleanly
-   - [x] Build & unit tests pass cleanly
-   - [x] Playwright E2E & visual screenshots verified (if frontend touched)
+   - [x] \`npm run test:backend\` & \`npm run test:frontend\` pass
+   - [x] \`npm run build\` passes
+   - [x] Targeted Playwright E2E verified (if frontend touched)
 
-   Closes #<id>"
+   Closes #<id>")
+   gh pr merge "$PR_URL" --squash --auto
+   gh project item-add 1 --owner heimspielradar --url "$PR_URL"
    ```
-3. Add the newly created Pull Request to the Kanban Board in column `PR`:
+3. Clean up the temporary worktree once pushed/merged:
    ```bash
-   gh project item-add 1 --owner heimspielradar --url "https://github.com/heimspielradar/HeimspielRadar/pull/<pr-number>"
+   rm -rf .worktrees/issue-<id> && git worktree prune
    ```
