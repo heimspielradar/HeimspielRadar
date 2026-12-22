@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
+  Crosshair,
   FileX2,
   Home,
   Loader2,
@@ -589,6 +590,72 @@ export function TeamDetailView({
 
               {activeTab === 'overview' && (
                 <>
+              {/* Nächster Gegner Scouting Shortcut */}
+              {(() => {
+                const upcoming = (
+                  detail.allCompetitionMatches?.length
+                    ? detail.allCompetitionMatches
+                    : detail.matches
+                )
+                  .filter((m) => !m.result)
+                  .sort(compareMatchesChronologically);
+
+                const nextMatch = upcoming[0];
+
+                if (!nextMatch) {
+                  return null;
+                }
+
+                const isHome = nextMatch.homeTeam?.id === detail.team.id;
+
+                const opponentName = isHome
+                  ? (nextMatch.guestTeam?.name ?? 'Gegner')
+                  : (nextMatch.homeTeam?.name ?? 'Gegner');
+
+                return (
+                  <div
+                    data-testid="team-next-opponent-scouting-card"
+                    className="flex flex-col gap-3 rounded-2xl border border-primary/35 bg-gradient-to-r from-primary/10 via-card to-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="outline"
+                          className="border-primary/40 bg-primary/15 px-1.5 py-0 text-[10px] font-bold text-primary"
+                        >
+                          Nächster Gegner
+                        </Badge>
+                        <span className="font-mono text-[11px] text-muted-foreground">
+                          {nextMatch.kickoffDate
+                            ? formatDisplayDate(nextMatch.kickoffDate)
+                            : 'Termin offen'}
+                          {nextMatch.kickoffTime &&
+                          nextMatch.kickoffTime !== '00:00'
+                            ? ` · ${formatKickoffTime(nextMatch.kickoffTime)} Uhr`
+                            : ''}
+                          {' · '}
+                          {isHome ? 'Heimspiel' : 'Auswärts'}
+                        </span>
+                      </div>
+
+                      <div className="truncate text-sm font-extrabold text-foreground sm:text-base">
+                        vs. {opponentName}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid="team-open-scouting-btn"
+                      onClick={() => navigate(`/matches/${nextMatch.id}#scouting`)}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs transition hover:bg-primary/90 cursor-pointer"
+                    >
+                      <Crosshair className="h-3.5 w-3.5" />
+                      <span>Gegner-Scouting öffnen</span>
+                    </button>
+                  </div>
+                );
+              })()}
+
               {/* Heim- vs. Auswärts-Split Cards */}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <HomeAwaySplitCard
