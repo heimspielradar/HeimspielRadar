@@ -128,13 +128,13 @@ export function AppHeader({
           <span className="hidden sm:inline">Hallenkaffee</span>
         </a>
 
-        {/* Top-right menu trigger: Hamburger icon replacing settings gear */}
+        {/* Top-right menu trigger (Desktop only; Mobile uses bottom "Mehr" tab) */}
         <Button
           type="button"
           variant="outline"
           size="icon"
           onClick={onOpenNav}
-          className="h-8 w-8 rounded-lg border-border/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="hidden md:inline-flex h-8 w-8 rounded-lg border-border/80 text-muted-foreground hover:bg-muted hover:text-foreground transition-transform active:scale-95"
           aria-label="Menü öffnen"
           title="Navigation öffnen"
           data-testid="nav-menu-button"

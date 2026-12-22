@@ -676,9 +676,11 @@ function AppContent() {
 
   return (
     <>
-      {content}
+      <div key={route.name} className="view-fade-slide-in h-dvh w-full">
+        {content}
+      </div>
 
-      {/* Global Slide-over Navigation Drawer */}
+      {/* Global Slide-over Navigation Drawer (Desktop) */}
       <NavigationDrawer
         isOpen={isNavDrawerOpen}
         onClose={() => closeOverlay('nav-drawer')}
@@ -702,8 +704,8 @@ function AppContent() {
 
       <MobileBottomNav
         currentPath={currentPath}
+        lastSyncedAt={lastSyncedAt}
         onNavigate={(path) => navigate(path)}
-        onOpenMore={() => setIsNavDrawerOpen(true)}
       />
     </>
   );
