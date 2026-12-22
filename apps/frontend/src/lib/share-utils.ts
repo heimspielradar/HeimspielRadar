@@ -35,14 +35,25 @@ export function getMatchShareUrl(matchId: number): string {
   return `${getShareOrigin()}/matches/${matchId}`;
 }
 
-export function getLeagueShareUrl(leagueId: number, tab?: string): string {
+export function getLeagueShareUrl(
+  leagueId: number,
+  tab?: string,
+  sim?: string,
+): string {
   const base = `${getShareOrigin()}/leagues/${leagueId}`;
+  const params = new URLSearchParams();
 
   if (tab && tab !== 'standings') {
-    return `${base}?tab=${encodeURIComponent(tab)}`;
+    params.set('tab', tab);
   }
 
-  return base;
+  if (sim && sim.trim()) {
+    params.set('sim', sim.trim());
+  }
+
+  const qs = params.toString();
+
+  return qs ? `${base}?${qs}` : base;
 }
 
 export function getTeamShareUrl(leagueId: number, teamId: number): string {
