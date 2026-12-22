@@ -849,7 +849,7 @@ export function FilterBar({
                   onClick={handleToggleFollowedTeams}
                   data-testid="filter-followed-teams-chip"
                   aria-pressed={Boolean(onlyFollowedTeams)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition active:scale-95 cursor-pointer ${
                     onlyFollowedTeams
                       ? 'bg-amber-500 text-slate-950 shadow-xs'
                       : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 border border-amber-500/35'
@@ -876,7 +876,7 @@ export function FilterBar({
                     setDesktopPopover(desktopPopover === 'date' ? null : 'date');
                   }
                 }}
-                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
                   dateMode !== 'all'
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-muted/80 text-foreground hover:bg-muted border border-border'
@@ -897,7 +897,7 @@ export function FilterBar({
                     setDesktopPopover(desktopPopover === 'radius' ? null : 'radius');
                   }
                 }}
-                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition ${
+                className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
                   teamQuery
                     ? 'bg-muted/40 text-muted-foreground/60 line-through'
                     : radiusKm !== 30

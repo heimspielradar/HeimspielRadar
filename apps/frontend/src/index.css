@@ -319,3 +319,98 @@
 
 
 
+
+/* =========================================================================
+   Mobile Bottom-Nav, "Mehr" Spring Sheet & View Micro-Animations
+   ========================================================================= */
+
+@keyframes more-sheet-spring-in {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes more-sheet-spring-out {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+
+@keyframes more-item-stagger-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nav-icon-spring-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes view-fade-slide-in {
+  0% {
+    opacity: 0.01;
+    transform: translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.more-sheet-in {
+  transform-origin: bottom right;
+  animation: more-sheet-spring-in 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.more-sheet-out {
+  transform-origin: bottom right;
+  animation: more-sheet-spring-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.more-item-stagger {
+  opacity: 0;
+  animation: more-item-stagger-in 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.nav-icon-pop {
+  animation: nav-icon-spring-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.view-fade-slide-in {
+  animation: view-fade-slide-in 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .more-sheet-in,
+  .more-sheet-out,
+  .more-item-stagger,
+  .nav-icon-pop,
+  .view-fade-slide-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
