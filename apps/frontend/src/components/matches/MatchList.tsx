@@ -14,6 +14,7 @@ export interface MatchListProps {
   matches: Match[];
   selectedMatchId?: number | null;
   onSelectMatch: (match: Match) => void;
+  onShowOnMap?: (match: Match) => void;
   onHoverMatch?: (match: Match) => void;
   isLoading?: boolean;
   radiusKm: number;
@@ -26,6 +27,7 @@ export function MatchList({
   matches,
   selectedMatchId,
   onSelectMatch,
+  onShowOnMap,
   onHoverMatch,
   isLoading = false,
   radiusKm,
@@ -157,6 +159,7 @@ export function MatchList({
             variant="card"
             isSelected={isSelected}
             onClick={() => onSelectMatch(match)}
+            onShowOnMap={onShowOnMap ? () => onShowOnMap(match) : undefined}
             onMouseEnter={() => onHoverMatch?.(match)}
             ref={(node) => {
               if (node) {

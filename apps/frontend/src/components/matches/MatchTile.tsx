@@ -81,6 +81,7 @@ export interface MatchTileProps {
   isSelected?: boolean;
   isActive?: boolean;
   onClick?: () => void;
+  onShowOnMap?: () => void;
   onMouseEnter?: () => void;
   className?: string;
 }
@@ -93,6 +94,7 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
       isSelected = false,
       isActive = false,
       onClick,
+      onShowOnMap,
       onMouseEnter,
       className = '',
     },
@@ -458,12 +460,15 @@ export const MatchTile = React.forwardRef<HTMLDivElement, MatchTileProps>(
               </button>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="sm"
+                data-action="show-on-map"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onClick?.();
+                  (onShowOnMap ?? onClick)?.();
                 }}
+                onKeyDown={(e) => e.stopPropagation()}
                 className="h-7 px-2 text-xs text-primary hover:text-primary hover:bg-primary/10"
               >
                 <Compass className="mr-1 h-3 w-3" />
