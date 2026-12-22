@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ExternalLink, MapPin, X } from 'lucide-react';
+import { ExternalLink, MapPin, Maximize2, Minimize2, X } from 'lucide-react';
 import type { Match } from '@sundayleague/shared-types';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -29,6 +29,12 @@ export function VenueModal({
   onClose,
 }: VenueModalProps) {
   const { isAnyDialogOpen } = useMatchDialog();
+  const [isExpanded, setIsExpanded] = React.useState(false);
+
+  // Reset expansion state when opening a different venue/match
+  React.useEffect(() => {
+    setIsExpanded(false);
+  }, [selectedMatch?.id]);
 
   const {
     isAnimatingOut,
@@ -72,15 +78,19 @@ export function VenueModal({
       aria-labelledby="venue-modal-title"
       className="fixed inset-0 z-50 flex flex-col justify-end md:justify-center md:items-center p-0 md:p-4 pointer-events-auto"
     >
-      {/* Backdrop */}
+      {/* Backdrop (lighter on mobile in compact mode so map & pin stay visible above) */}
       <div
-        className={`fixed inset-0 bg-black/60 backdrop-blur-xs ${
+        className={`fixed inset-0 transition-colors duration-200 ${
+          isExpanded
+            ? 'bg-black/60 backdrop-blur-xs'
+            : 'bg-black/25 md:bg-black/60 md:backdrop-blur-xs'
+        } ${
           isAnimatingOut ? 'animate-backdrop-out' : 'animate-backdrop-in'
         }`}
         onClick={closeWithAnimation}
       />
 
-      {/* Modal / Bottom Sheet Card with iOS Spring & Drag Gestures */}
+      {/* Modal / 2-Stage Bottom Sheet Card with iOS Spring & Drag Gestures */}
       <div
         style={
           dragY > 0
@@ -92,7 +102,11 @@ export function VenueModal({
               }
             : undefined
         }
-        className={`relative z-10 flex max-h-[85dvh] md:max-h-[80vh] w-full md:max-w-lg flex-col rounded-t-[28px] md:rounded-2xl border-t md:border border-border bg-card/95 shadow-2xl backdrop-blur-2xl overflow-hidden pb-[env(safe-area-inset-bottom,0px)] md:pb-0 ${
+        className={`relative z-10 flex w-full md:max-w-lg flex-col rounded-t-[28px] md:rounded-2xl border-t md:border border-border bg-card/95 shadow-2xl backdrop-blur-2xl overflow-hidden pb-[env(safe-area-inset-bottom,0px)] md:pb-0 transition-[max-height] duration-300 ease-out ${
+          isExpanded
+            ? 'max-h-[88dvh] md:max-h-[80vh]'
+            : 'max-h-[54dvh] md:max-h-[80vh]'
+        } ${
           isAnimatingOut ? 'modal-mobile-sheet-out' : 'modal-mobile-sheet-in'
         }`}
       >
@@ -131,7 +145,22 @@ export function VenueModal({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsExpanded((v) => !v)}
+              data-testid="venue-modal-expand-toggle"
+              className="md:hidden flex h-8 w-8 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground cursor-pointer"
+              aria-label={isExpanded ? 'Kompakt anzeigen' : 'Vollbild anzeigen'}
+              title={isExpanded ? 'Kompakt anzeigen' : 'Vollbild anzeigen'}
+            >
+              {isExpanded ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+            </button>
+
             <a
               href={buildGoogleMapsRouteUrl(selectedMatch)}
               target="_blank"

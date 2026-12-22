@@ -36,7 +36,9 @@ export function MapLibreEngine({
   searchLocation,
   radiusKm,
   showRadiusCircle = true,
+  useDarkStyle = false,
   onMarkerClick,
+  onViewportChange,
   className = 'w-full h-full min-h-[400px]',
   teamQuery,
 }: MapEngineProps) {
@@ -46,6 +48,10 @@ export function MapLibreEngine({
   const userMarkerRef = React.useRef<MapLibreMarker | null>(null);
   const searchMarkerRef = React.useRef<MapLibreMarker | null>(null);
   const isLoadedRef = React.useRef<boolean>(false);
+  const isProgrammaticMoveRef = React.useRef<boolean>(false);
+  const activeStyleUrlRef = React.useRef<string>('');
+  const onViewportChangeRef = React.useRef(onViewportChange);
+  onViewportChangeRef.current = onViewportChange;
   const { followedTeamIdSet } = useFollowedTeams();
 
   const {
@@ -71,20 +77,22 @@ export function MapLibreEngine({
       return;
     }
 
+    const initialStyle = useDarkStyle
+      ? 'https://tiles.openfreemap.org/styles/dark'
+      : 'https://tiles.openfreemap.org/styles/bright';
+
+    activeStyleUrlRef.current = initialStyle;
+
     const map = new MapLibreMap({
       container: containerRef.current,
-      style: 'https://tiles.openfreemap.org/styles/bright',
+      style: initialStyle,
       center: [center[1], center[0]], // [lng, lat]
       zoom,
     });
 
     map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
 
-    map.on('load', () => {
-      isLoadedRef.current = true;
-      map.resize();
-
-      // Setup radius circle source and layers
+    const ensureRadiusLayers = () => {
       if (!map.getSource('search-radius-source')) {
         map.addSource('search-radius-source', {
           type: 'geojson',
@@ -115,10 +123,49 @@ export function MapLibreEngine({
           },
         });
       }
+    };
+
+    map.on('load', () => {
+      isLoadedRef.current = true;
+      map.resize();
+      ensureRadiusLayers();
+    });
+
+    map.on('style.load', () => {
+      ensureRadiusLayers();
     });
 
     map.on('zoomend', () => {
       onZoomChange(map.getZoom());
+    });
+
+    map.on('moveend', () => {
+      if (isProgrammaticMoveRef.current) {
+        isProgrammaticMoveRef.current = false;
+
+        return;
+      }
+
+      const cb = onViewportChangeRef.current;
+
+      if (!cb) {
+        return;
+      }
+
+      const mapCenter = map.getCenter();
+      const bounds = map.getBounds();
+
+      const latSpanKm =
+        Math.abs(bounds.getNorth() - bounds.getSouth()) * 111.32 * 0.5;
+
+      const rawRadius = Math.round(latSpanKm / 5) * 5;
+      const suggestedRadiusKm = Math.min(100, Math.max(10, rawRadius || 25));
+
+      cb({
+        lat: mapCenter.lat,
+        lng: mapCenter.lng,
+        suggestedRadiusKm,
+      });
     });
 
     map.on('error', (e) => {
@@ -141,6 +188,24 @@ export function MapLibreEngine({
     };
   }, []);
 
+  // Dynamically toggle light/dark OpenFreeMap vector style when preference changes
+  React.useEffect(() => {
+    const map = mapRef.current;
+
+    if (!map) {
+      return;
+    }
+
+    const targetStyle = useDarkStyle
+      ? 'https://tiles.openfreemap.org/styles/dark'
+      : 'https://tiles.openfreemap.org/styles/bright';
+
+    if (activeStyleUrlRef.current !== targetStyle) {
+      activeStyleUrlRef.current = targetStyle;
+      map.setStyle(targetStyle);
+    }
+  }, [useDarkStyle]);
+
   // Update center smoothly when center coordinate changes (only when no teamQuery active)
   React.useEffect(() => {
     const map = mapRef.current;
@@ -148,6 +213,8 @@ export function MapLibreEngine({
     if (!map || teamQuery) {
       return;
     }
+
+    isProgrammaticMoveRef.current = true;
 
     map.flyTo({
       center: [center[1], center[0]],

@@ -309,6 +309,17 @@ function MainView({
               showRadiusCircle={filters.showRadiusCircle}
               onMarkerClick={handleMarkerClick}
               onLocateUser={handleLocateUser}
+              onSearchArea={(area) =>
+                actions.setFilters({
+                  location: {
+                    lat: area.lat,
+                    lng: area.lng,
+                    name: 'Kartenausschnitt',
+                  },
+                  radiusKm: area.radiusKm,
+                  teamQuery: undefined,
+                })
+              }
               isLocating={filters.isLocating}
               teamQuery={filters.teamQuery}
               className="flex-1 h-full w-full min-h-0 rounded-none border-0 shadow-none"

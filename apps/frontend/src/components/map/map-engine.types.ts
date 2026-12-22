@@ -3,6 +3,12 @@ import type { VenueGroup } from './map-utils';
 
 export type MapEngineType = 'maplibre';
 
+export interface MapViewportInfo {
+  lat: number;
+  lng: number;
+  suggestedRadiusKm: number;
+}
+
 export interface MapEngineProps {
   matches: Match[];
   venueGroups?: VenueGroup[];
@@ -13,7 +19,9 @@ export interface MapEngineProps {
   searchLocation?: { lat: number; lng: number; name: string } | null;
   radiusKm?: number;
   showRadiusCircle?: boolean;
+  useDarkStyle?: boolean;
   onMarkerClick: (match: Match) => void;
+  onViewportChange?: (viewport: MapViewportInfo) => void;
   className?: string;
   teamQuery?: string;
 }

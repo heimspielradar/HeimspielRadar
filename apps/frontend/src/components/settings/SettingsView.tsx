@@ -35,6 +35,7 @@ import {
   requestNotificationPermission,
 } from '@/lib/push-notification';
 import { getLeadTimeLabel, useReminders } from '@/lib/reminder-storage';
+import { useMapStylePreference } from '@/lib/map-style-storage';
 import { useTeamPushSubscriptions } from '@/lib/team-push-storage';
 import { useStorageUsage } from '@/lib/storage-usage';
 import { usePwaInstall } from '@/hooks/usePwaInstall';
@@ -77,6 +78,10 @@ export function SettingsView({
   filteredMatchesCount,
 }: SettingsViewProps) {
   const { theme, setTheme } = useTheme();
+
+  const { followTheme: darkMapFollowTheme, toggleFollowTheme: toggleDarkMap } =
+    useMapStylePreference();
+
   const isOnline = useOnlineStatus();
   const { reminders, removeReminder, clearAllReminders } = useReminders();
 
@@ -909,6 +914,37 @@ export function SettingsView({
                     <span
                       className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
                         showRadiusCircle ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {/* 3b. Dark-Mode Kartenstil */}
+                <div className="flex items-center justify-between p-3.5 sm:p-4 gap-3">
+                  <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-foreground">
+                    <Moon className="h-4 w-4 text-primary shrink-0" />
+                    <div>
+                      <span className="block">Dark-Mode-Kartenstil</span>
+                      <span className="block text-[11px] font-normal text-muted-foreground">
+                        Karte im dunklen Design ebenfalls abdunkeln
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    data-testid="settings-dark-map-toggle"
+                    aria-label="Dark-Mode-Kartenstil aktivieren"
+                    aria-checked={darkMapFollowTheme}
+                    onClick={toggleDarkMap}
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+                      darkMapFollowTheme ? 'bg-primary' : 'bg-muted'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-lg ring-0 transition duration-200 ease-in-out ${
+                        darkMapFollowTheme ? 'translate-x-5' : 'translate-x-0'
                       }`}
                     />
                   </button>

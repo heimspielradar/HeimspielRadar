@@ -48,7 +48,7 @@ heimspielradar/
 - **Datenbank:** PostgreSQL via **Drizzle ORM** (keine Abhängigkeit mehr von proprietären Cloud-Diensten wie Neon oder Render).
 
 ### 4. Hardwarebeschleunigte Vektorkarte & Deep Module (`useMapViewModel`)
-- **MapLibre GL & OpenFreeMap:** Hardwarebeschleunigter WebGL-Vektor-Renderer mit butterweichen 60fps-Pan/Zoom-Gesten, dynamischem Pitch und gestochen scharfen Hallen- und Straßennamen auf jedem Device (ADR-0003). Keine API-Keys oder externe Kosten.
+- **MapLibre GL & OpenFreeMap:** Hardwarebeschleunigter WebGL-Vektor-Renderer mit butterweichen 60fps-Pan/Zoom-Gesten, dynamischem Pitch, gestochen scharfen Hallen- und Straßennamen, **„In diesem Bereich suchen“-Chip** nach Pan/Zoom, aufgeräumter Marker-Hierarchie (inkl. `🔥 N` Heimspieltag-Marathon-Badges & Fokus-Halo), 2-Stufen Hallen-Sheet (`VenueModal`), Google-Maps-Stil Mobile Floating Overlay + 5-Tab `MobileBottomNav` sowie optionalem **Dark-Mode-Kartenstil** (`styles/dark` in `/settings` umschaltbar) (ADR-0003). Keine API-Keys oder externe Kosten.
 - **Deep Module `useMapViewModel`:** Zentraler Hook kapselt Koordinatenvalidierung, chronologische Venue-Gruppierung, dynamisches Mercator-Pixel-Clustering, GeoJSON-Suchradiuskreise und Bounding-Box-Fokussierung (`teamQuery`), wodurch der Karten-View-Adapter deklarativ und hochgradig wartbar bleibt.
 
 ### 5. Deep Module Routing (`AppRouter`), History-Backed Overlay Dismissals & Kompaktes Settings-Hub
