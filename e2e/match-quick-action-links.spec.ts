@@ -126,7 +126,19 @@ test.describe('Match Quick-Action Links (Issue #95)', () => {
       });
     });
 
-    await page.route(/\/api\/matches(?!\/teams)/, async (route) => {
+    await page.route(/\/api\/matches\/(\d+)$/, async (route) => {
+      const idMatch = route.request().url().match(/\/api\/matches\/(\d+)$/);
+      const matchId = idMatch ? Number(idMatch[1]) : -1;
+      const found = MOCK_MATCHES.find((m) => m.id === matchId);
+
+      await route.fulfill({
+        status: found ? 200 : 404,
+        contentType: 'application/json',
+        body: JSON.stringify(found ?? { message: 'Not found' }),
+      });
+    });
+
+    await page.route(/\/api\/matches(\?.*)?$/, async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -301,14 +313,12 @@ test.describe('Match Quick-Action Links (Issue #95)', () => {
     // Verify list view is still active because stopPropagation prevented card's onSelectMatch
     await expect(page.locator('[data-match-id="1001"]')).toBeVisible();
 
-    // Now clicking the card body directly triggers onSelectMatch (switches to map view)
-    const teamsHeader = card1001.getByText('MTV Stuttgart 1843');
+    // Now clicking the card body directly triggers onSelectMatch (opens /matches/:id detail view)
+    const teamsHeader = card1001.getByText('vs.');
     await teamsHeader.click({ force: true });
 
-    // In map view, the list view is unmounted and the bottom venue overlay appears
-    await expect(page.getByTestId('match-list')).toBeHidden();
-    const venueHeading = page.getByRole('heading', { name: 'Sporthalle West' });
-    await expect(venueHeading).toBeVisible();
+    await expect(page).toHaveURL(/\/matches\/1001/);
+    await expect(page.getByTestId('match-detail-ticket')).toBeVisible({ timeout: 5000 });
   });
 
   test('displays quick-action action bar inside map venue overlay popup with parity', async ({
@@ -327,9 +337,9 @@ test.describe('Match Quick-Action Links (Issue #95)', () => {
     const card1001 = page.locator('[data-match-id="1001"]');
     await expect(card1001).toBeVisible();
 
-    // Click card body to open venue overlay (modal)
-    const teamsHeader = card1001.getByText('MTV Stuttgart 1843');
-    await teamsHeader.click({ force: true });
+    // Click "Auf Karte anzeigen" button to open venue overlay (modal) on the map
+    const showOnMapBtn = card1001.locator('[data-action="show-on-map"]');
+    await showOnMapBtn.click({ force: true });
 
     // Verify Venue Overlay card is visible
     const venueHeading = page.getByRole('heading', { name: 'Sporthalle West' });
@@ -348,6 +358,11 @@ test.describe('Match Quick-Action Links (Issue #95)', () => {
     await expect(firstToolbar.locator('[data-action="playbyplay"]')).toBeVisible();
     await expect(firstToolbar.locator('[data-action="standings"]')).toBeVisible();
     await expect(firstToolbar.locator('[data-action="reminder"]')).toBeVisible();
+
+    // Clicking a match row inside VenueModal navigates directly to /matches/:id
+    await page.locator('[data-match-id="1001"]').getByText('vs.').click({ force: true });
+    await expect(page).toHaveURL(/\/matches\/1001/);
+    await expect(page.getByTestId('match-detail-ticket')).toBeVisible({ timeout: 5000 });
   });
 
   test('opens game reminder dialog from match card, activates reminder and manages it in settings', async (

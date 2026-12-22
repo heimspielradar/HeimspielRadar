@@ -82,7 +82,7 @@ function MainView({
 }: MainViewProps) {
   const isOnline = useOnlineStatus();
   const { filters, actions, query } = filterEngine;
-  const { route, closeOverlay } = useRouter();
+  const { route, navigate, closeOverlay } = useRouter();
   const { showToast } = useMatchDialog();
 
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = React.useState<boolean>(false);
@@ -345,7 +345,7 @@ function MainView({
             <VenueModal
               selectedMatch={selectedMatch}
               venueMatches={selectedVenueMatches}
-              onSelectMatch={(matchId) => setSelectedMatchId(matchId)}
+              onSelectMatch={(matchId) => navigate(`/matches/${matchId}`)}
               onClose={() => closeOverlay(`venue-${selectedMatchId}`)}
             />
           </div>
@@ -452,6 +452,9 @@ function MainView({
                 matches={matches}
                 selectedMatchId={selectedMatchId}
                 onSelectMatch={(match) => {
+                  navigate(`/matches/${match.id}`);
+                }}
+                onShowOnMap={(match) => {
                   setSelectedMatchId(match.id);
                   actions.setFilters({ viewMode: 'map' });
                 }}
@@ -647,6 +650,13 @@ function AppContent() {
       <MatchDetailView
         matchId={route.matchId}
         onNavigateHome={() => navigate('/')}
+        onBack={() => {
+          if (typeof window !== 'undefined' && window.history.length > 1) {
+            back();
+          } else {
+            navigate('/');
+          }
+        }}
         onOpenNav={() => setIsNavDrawerOpen(true)}
       />
     );

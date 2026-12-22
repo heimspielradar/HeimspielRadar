@@ -36,6 +36,7 @@ import { useMatchStats } from '@/lib/use-league-stats';
 export interface MatchDetailViewProps {
   matchId: number;
   onNavigateHome: () => void;
+  onBack?: () => void;
   onOpenNav?: () => void;
 }
 
@@ -70,6 +71,7 @@ function navigateInternal(path: string): void {
 export function MatchDetailView({
   matchId,
   onNavigateHome,
+  onBack,
   onOpenNav,
 }: MatchDetailViewProps) {
   const [match, setMatch] = React.useState<Match | null>(null);
@@ -245,8 +247,8 @@ export function MatchDetailView({
         onOpenNav={onOpenNav ?? (() => {})}
         onNavigateHome={onNavigateHome}
         backLink={{
-          label: '← Zum Heimspielradar',
-          onClick: onNavigateHome,
+          label: onBack ? '← Zurück' : '← Zum Heimspielradar',
+          onClick: onBack ?? onNavigateHome,
         }}
       >
         <Button
