@@ -22,6 +22,7 @@ import { MatchQuickActions } from '@/components/matches/MatchQuickActions';
 import { MatchStatsSection } from '@/components/matches/MatchStatsSection';
 import { TopMatchBadge } from '@/components/matches/TopMatchBadge';
 import { AppHeader } from '@/components/navigation';
+import { MatchScoutingSection } from '@/components/scouting/MatchScoutingSection';
 import { FollowTeamButton } from '@/components/teams/FollowTeamButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -126,12 +127,14 @@ export function MatchDetailView({
       return;
     }
 
-    const scrollToBoxscoreIfTargeted = () => {
-      if (window.location.hash !== '#boxscore') {
+    const scrollToHashIfTargeted = () => {
+      const hash = window.location.hash;
+
+      if (hash !== '#boxscore' && hash !== '#scouting') {
         return;
       }
 
-      const target = document.getElementById('boxscore');
+      const target = document.getElementById(hash.slice(1));
 
       if (target) {
         target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -139,15 +142,15 @@ export function MatchDetailView({
     };
 
     if (!isStatsLoading) {
-      scrollToBoxscoreIfTargeted();
+      scrollToHashIfTargeted();
     }
 
-    window.addEventListener('hashchange', scrollToBoxscoreIfTargeted);
-    window.addEventListener('popstate', scrollToBoxscoreIfTargeted);
+    window.addEventListener('hashchange', scrollToHashIfTargeted);
+    window.addEventListener('popstate', scrollToHashIfTargeted);
 
     return () => {
-      window.removeEventListener('hashchange', scrollToBoxscoreIfTargeted);
-      window.removeEventListener('popstate', scrollToBoxscoreIfTargeted);
+      window.removeEventListener('hashchange', scrollToHashIfTargeted);
+      window.removeEventListener('popstate', scrollToHashIfTargeted);
     };
   }, [isLoading, isStatsLoading, match]);
 
@@ -582,13 +585,21 @@ export function MatchDetailView({
               onSelectPlayer={(personId) => setSelectedPlayerId(personId)}
             />
           ) : (
-            <MatchPreGamePreview
-              match={match}
-              stats={matchStats}
-              isLoading={isStatsLoading}
-              isFallback={isStatsFallback}
-              onNavigate={navigateInternal}
-            />
+            <>
+              <MatchPreGamePreview
+                match={match}
+                stats={matchStats}
+                isLoading={isStatsLoading}
+                isFallback={isStatsFallback}
+                onNavigate={navigateInternal}
+              />
+
+              <MatchScoutingSection
+                match={match}
+                onSelectPlayer={(personId) => setSelectedPlayerId(personId)}
+                onToast={showToast}
+              />
+            </>
           )}
         </div>
       </main>
