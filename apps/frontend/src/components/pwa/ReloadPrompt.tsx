@@ -3,10 +3,20 @@ import { RefreshCw, Wifi, X } from 'lucide-react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { Button } from '@/components/ui/button';
 
+const UPDATE_CHECK_INTERVAL_MS = 15 * 60 * 1000;
+
 export function ReloadPrompt() {
   const [swRegistration, setSwRegistration] = React.useState<
     ServiceWorkerRegistration | undefined
   >(undefined);
+
+  const hadControllerRef = React.useRef<boolean>(
+    typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      Boolean(navigator.serviceWorker.controller),
+  );
+
+  const isReloadingRef = React.useRef<boolean>(false);
 
   const {
     offlineReady: [offlineReady, setOfflineReady],
@@ -16,6 +26,7 @@ export function ReloadPrompt() {
     onRegisteredSW(_swUrl, registration) {
       if (registration) {
         setSwRegistration(registration);
+        registration.update().catch(() => {});
       }
     },
     onRegisterError(error: Error) {
@@ -23,26 +34,59 @@ export function ReloadPrompt() {
     },
   });
 
+  // Automatically reload when a new Service Worker takes control of an already-controlled client
+  React.useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+
+    const handleControllerChange = () => {
+      if (!hadControllerRef.current) {
+        hadControllerRef.current = true;
+
+        return;
+      }
+
+      if (isReloadingRef.current) {
+        return;
+      }
+
+      isReloadingRef.current = true;
+      window.location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange);
+
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange);
+    };
+  }, []);
+
+  // Proactively check for SW updates on foreground resume, reconnect, and periodically
   React.useEffect(() => {
     if (!swRegistration || typeof document === 'undefined') {
       return;
     }
 
+    const triggerUpdateCheck = () => {
+      swRegistration.update().catch(() => {});
+    };
+
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        swRegistration.update().catch(() => {});
+        triggerUpdateCheck();
       }
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', triggerUpdateCheck);
 
-    const hourlyInterval = setInterval(() => {
-      swRegistration.update().catch(() => {});
-    }, 60 * 60 * 1000);
+    const interval = setInterval(triggerUpdateCheck, UPDATE_CHECK_INTERVAL_MS);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearInterval(hourlyInterval);
+      window.removeEventListener('online', triggerUpdateCheck);
+      clearInterval(interval);
     };
   }, [swRegistration]);
 

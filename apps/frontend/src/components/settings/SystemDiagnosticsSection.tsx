@@ -69,6 +69,10 @@ export function SystemDiagnosticsSection({
 
   const [swStatus, setSwStatus] = React.useState<string>('Inaktiv');
 
+  const [swUpdateCheckState, setSwUpdateCheckState] = React.useState<
+    'idle' | 'checking' | 'updating' | 'up-to-date'
+  >('idle');
+
   // Monitor network status
   React.useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -162,6 +166,46 @@ export function SystemDiagnosticsSection({
 
     return theme;
   }, [theme, resolvedTheme]);
+
+  const handleCheckPwaUpdate = async () => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+      return;
+    }
+
+    setSwUpdateCheckState('checking');
+
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+
+      if (!reg) {
+        window.location.reload();
+
+        return;
+      }
+
+      await reg.update();
+
+      if (reg.waiting) {
+        setSwStatus('Update bereit');
+        setSwUpdateCheckState('updating');
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        setTimeout(() => window.location.reload(), 600);
+
+        return;
+      }
+
+      if (reg.installing) {
+        setSwUpdateCheckState('updating');
+
+        return;
+      }
+
+      setSwUpdateCheckState('up-to-date');
+      setTimeout(() => setSwUpdateCheckState('idle'), 3000);
+    } catch {
+      setSwUpdateCheckState('idle');
+    }
+  };
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -411,6 +455,30 @@ export function SystemDiagnosticsSection({
               <Layers className="h-3.5 w-3.5 text-primary" />
               PWA & Daten-Pool
             </span>
+            <button
+              type="button"
+              data-testid="check-pwa-update-button"
+              onClick={() => void handleCheckPwaUpdate()}
+              disabled={swUpdateCheckState === 'checking' || swUpdateCheckState === 'updating'}
+              className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-background/80 px-2 py-0.5 text-[10px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw
+                className={`h-2.5 w-2.5 ${
+                  swUpdateCheckState === 'checking' || swUpdateCheckState === 'updating'
+                    ? 'animate-spin'
+                    : ''
+                }`}
+              />
+              <span>
+                {swUpdateCheckState === 'checking'
+                  ? 'Prüfe…'
+                  : swUpdateCheckState === 'updating'
+                    ? 'Aktualisiere…'
+                    : swUpdateCheckState === 'up-to-date'
+                      ? 'Aktuell ✓'
+                      : 'Update prüfen'}
+              </span>
+            </button>
           </div>
 
           <div className="flex items-center justify-between" data-testid="diag-row-sw">
