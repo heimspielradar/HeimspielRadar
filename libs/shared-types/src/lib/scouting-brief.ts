@@ -148,7 +148,13 @@ export function buildOpponentScoutingBrief(
       ? Math.round(((shooting.threeMade * 3) / shooting.pts) * 100)
       : null;
 
-  const ftPct = shooting && shooting.ftAtt >= 10 ? Math.round(shooting.ftPct) : null;
+  const ftPct =
+    shooting && shooting.ftAtt >= 10
+      ? Math.round((shooting.ftMade / shooting.ftAtt) * 100)
+      : shooting && shooting.ftPct > 0
+        ? Math.round(shooting.ftPct <= 1 ? shooting.ftPct * 100 : shooting.ftPct)
+        : null;
+
   const foulsPg = shooting && shooting.games > 0 ? Number(shooting.foulsPg.toFixed(1)) : null;
 
   // Quarter tendencies
