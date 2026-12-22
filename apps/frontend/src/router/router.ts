@@ -46,6 +46,13 @@ export function parseRoute(pathname: string, search = ''): Route {
     };
   }
 
+  if (cleanPath === '/players/compare') {
+    return {
+      name: 'player-compare',
+      path: '/players/compare',
+    };
+  }
+
   const canonicalPlayerMatch = cleanPath.match(/^\/players\/(\d+)$/);
 
   if (canonicalPlayerMatch) {
