@@ -394,6 +394,10 @@ export function getBasketballPinHtml(
   const featuredAttr = isFeatured ? 'data-featured="true"' : '';
   const infoAttr = hasInfo && !isFeatured ? 'data-has-info="true"' : '';
 
+  const selectedHaloHtml = isSelected
+    ? `<span class="selected-pin-halo" style="position:absolute;top:-6px;left:-6px;width:46px;height:46px;border-radius:9999px;border:2.5px solid #2563eb;background:rgba(37,99,235,0.18);box-shadow:0 0 16px rgba(37,99,235,0.65);pointer-events:none;"></span>`
+    : '';
+
   const glowHtml = isFeatured
     ? `<span class="featured-pin-glow" style="position:absolute;top:-5px;left:-5px;width:44px;height:44px;border-radius:9999px;border:2px solid #fbbf24;background:rgba(245,158,11,0.22);box-shadow:0 0 14px rgba(245,158,11,0.85);pointer-events:none;"></span>`
     : '';
@@ -407,13 +411,17 @@ export function getBasketballPinHtml(
       ? `<span class="pin-info-badge" data-testid="pin-info-indicator" title="Hallen- & Kioskinformationen vorhanden" style="position:absolute;top:-4px;left:-4px;background:#0d9488;color:#ffffff;font-size:9px;font-weight:700;width:16px;height:16px;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:1.5px solid #ffffff;box-shadow:0 0 6px rgba(20,184,166,0.7);">ℹ️</span>`
       : '';
 
-  const badgeHtml =
-    matchCount > 1
+  const isMarathon = matchCount >= 3;
+
+  const badgeHtml = isMarathon
+    ? `<span class="pin-match-badge" title="Heimspieltag mit ${matchCount} Spielen" style="position:absolute;top:-6px;right:-10px;background:linear-gradient(135deg,#ea580c,#dc2626);color:#ffffff;font-size:10px;font-weight:800;height:19px;padding:0 5px;border-radius:9999px;display:flex;align-items:center;justify-content:center;gap:1px;border:2px solid #ffffff;box-shadow:0 2px 6px rgba(220,38,38,0.45);">🔥<span>${matchCount}</span></span>`
+    : matchCount > 1
       ? `<span class="pin-match-badge" style="position:absolute;top:-4px;right:-4px;background:#0f172a;color:#ffffff;font-size:10px;font-weight:700;width:18px;height:18px;border-radius:9999px;display:flex;align-items:center;justify-content:center;border:2px solid #ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.3);">${matchCount}</span>`
       : '';
 
   return `
     <div class="${featuredClass}" ${featuredAttr} ${infoAttr} style="transform:${scale};transition:transform 0.2s;position:relative;display:flex;align-items:center;justify-content:center;width:34px;height:40px;z-index:${zIndex};${dropShadow}">
+      ${selectedHaloHtml}
       ${glowHtml}
       ${getBasketballPinSvg(isSelected, isFeatured)}
       ${starHtml}
