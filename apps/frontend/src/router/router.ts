@@ -39,6 +39,28 @@ export function parseRoute(pathname: string, search = ''): Route {
     };
   }
 
+  if (cleanPath === '/players') {
+    return {
+      name: 'players-hub',
+      path: '/players',
+    };
+  }
+
+  const canonicalPlayerMatch = cleanPath.match(/^\/players\/(\d+)$/);
+
+  if (canonicalPlayerMatch) {
+    const personId = parseInt(canonicalPlayerMatch[1], 10);
+
+    if (Number.isFinite(personId) && personId > 0) {
+      return {
+        name: 'player-profile',
+        path: cleanPath,
+        personId,
+        leagueId: parseLeagueIdFromSearch(search),
+      };
+    }
+  }
+
   if (cleanPath === '/teams') {
     return {
       name: 'teams-hub',
