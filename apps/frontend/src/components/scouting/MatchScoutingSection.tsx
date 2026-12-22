@@ -87,8 +87,8 @@ export function MatchScoutingSection({
   const opponentName = focusSide === 'home' ? guestTeamName : homeTeamName;
 
   const { detail, isLoading: isDetailLoading } = useTeamDetail(
-    match.leagueId,
-    focusedTeamId ?? 0
+    focusedTeamId ?? 0,
+    match.leagueId
   );
 
   const { roster, isLoading: isRosterLoading } = useTeamRoster(
