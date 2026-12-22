@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   ChevronRight,
   Loader2,
+  Scale,
   Trophy,
   User,
   X,
@@ -25,6 +26,7 @@ import type { PlayerGameLogEntry } from '@sundayleague/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { useTheme } from '@/hooks';
+import { usePlayerCompare } from '@/lib/player-compare-storage';
 import { getPlayerShareUrl } from '@/lib/share-utils';
 import { usePlayerDetail } from '@/lib/use-league-stats';
 import {
@@ -81,6 +83,7 @@ export function PlayerDetailDrawer({
   const pal = getLeagueChartPalette(isDark);
 
   const { detail, isLoading, isFallback } = usePlayerDetail(leagueId, personId);
+  const { isInCompare, toggleComparePlayer } = usePlayerCompare();
 
   React.useEffect(() => {
     if (personId == null) {
@@ -262,26 +265,51 @@ export function PlayerDetailDrawer({
 
           <div className="flex items-center gap-2 shrink-0">
             {personId != null && (
-              <button
-                type="button"
-                data-testid="player-drawer-open-full-profile"
-                onClick={() => {
-                  onClose();
-
-                  if (typeof window !== 'undefined') {
-                    window.history.pushState(
-                      {},
-                      '',
-                      `/players/${personId}?leagueId=${leagueId}`
-                    );
-                    window.dispatchEvent(new PopStateEvent('popstate'));
+              <>
+                <button
+                  type="button"
+                  data-testid="player-drawer-compare-toggle"
+                  onClick={() =>
+                    toggleComparePlayer({
+                      personId,
+                      name: detail?.player.name ?? `Spieler #${personId}`,
+                      teamName: detail?.player.teamName,
+                    })
                   }
-                }}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-semibold text-primary transition hover:bg-primary/20 cursor-pointer"
-              >
-                <span>Vollprofil</span>
-                <ChevronRight className="h-3 w-3" />
-              </button>
+                  className={`inline-flex h-8 items-center gap-1 rounded-lg border px-2 text-[11px] font-semibold transition cursor-pointer ${
+                    isInCompare(personId)
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border/70 bg-background text-muted-foreground hover:border-primary/40 hover:text-primary'
+                  }`}
+                  title="Zum Spielervergleich hinzufügen"
+                >
+                  <Scale className="h-3 w-3" />
+                  <span className="hidden sm:inline">
+                    {isInCompare(personId) ? 'Im Vgl.' : 'Vergleichen'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="player-drawer-open-full-profile"
+                  onClick={() => {
+                    onClose();
+
+                    if (typeof window !== 'undefined') {
+                      window.history.pushState(
+                        {},
+                        '',
+                        `/players/${personId}?leagueId=${leagueId}`
+                      );
+                      window.dispatchEvent(new PopStateEvent('popstate'));
+                    }
+                  }}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-semibold text-primary transition hover:bg-primary/20 cursor-pointer"
+                >
+                  <span>Vollprofil</span>
+                  <ChevronRight className="h-3 w-3" />
+                </button>
+              </>
             )}
 
             <ShareViewButton

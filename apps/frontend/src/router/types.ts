@@ -5,6 +5,7 @@ export type RouteName =
   | 'teams-hub'
   | 'team-detail'
   | 'players-hub'
+  | 'player-compare'
   | 'player-profile'
   | 'settings'
   | 'match-detail'
@@ -45,6 +46,11 @@ export interface TeamDetailRoute {
 export interface PlayersHubRoute {
   name: 'players-hub';
   path: '/players';
+}
+
+export interface PlayerCompareRoute {
+  name: 'player-compare';
+  path: '/players/compare';
 }
 
 export interface PlayerProfileRoute {
@@ -99,6 +105,7 @@ export type Route =
   | TeamsHubRoute
   | TeamDetailRoute
   | PlayersHubRoute
+  | PlayerCompareRoute
   | PlayerProfileRoute
   | SettingsRoute
   | MatchDetailRoute

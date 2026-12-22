@@ -16,6 +16,8 @@ import {
   TeamDetailView,
 } from '@/components/leagues';
 import { SettingsView } from '@/components/settings';
+import { PlayerCompareTray } from '@/components/players/PlayerCompareTray';
+import { PlayerCompareView } from '@/components/players/PlayerCompareView';
 import { PlayerProfileView } from '@/components/players/PlayerProfileView';
 import { PlayersHubView } from '@/components/players/PlayersHubView';
 import { TeamsHubView } from '@/components/teams';
@@ -507,6 +509,15 @@ function AppContent() {
         navigate={(path) => navigate(path)}
       />
     );
+  } else if (route.name === 'player-compare') {
+    content = (
+      <PlayerCompareView
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
   } else if (route.name === 'player-profile') {
     content = (
       <PlayerProfileView
@@ -638,6 +649,11 @@ function AppContent() {
           navigate(path);
         }}
         lastSyncedAt={lastSyncedAt}
+      />
+
+      <PlayerCompareTray
+        currentPath={currentPath}
+        onNavigate={(path) => navigate(path)}
       />
     </>
   );

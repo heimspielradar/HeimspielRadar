@@ -104,10 +104,15 @@ describe('router URL parsing', () => {
     });
   });
 
-  it('parses /players and /players/:personId with optional ?leagueId=', () => {
+  it('parses /players, /players/compare, and /players/:personId with optional ?leagueId=', () => {
     expect(parseRoute('/players')).toEqual({
       name: 'players-hub',
       path: '/players',
+    });
+
+    expect(parseRoute('/players/compare', '?ids=101,202')).toEqual({
+      name: 'player-compare',
+      path: '/players/compare',
     });
 
     expect(parseRoute('/players/12345')).toEqual({

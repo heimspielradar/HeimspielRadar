@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Flame,
   Loader2,
+  Scale,
   Star,
   Target,
   Trophy,
@@ -28,6 +29,7 @@ import { Button } from '@/components/ui/button';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { formatDisplayDate } from '@/lib/date-utils';
 import { useFollowedPlayers } from '@/lib/followed-players-storage';
+import { usePlayerCompare } from '@/lib/player-compare-storage';
 import { getShareOrigin } from '@/lib/share-utils';
 
 export interface PlayerProfileViewProps {
@@ -60,7 +62,9 @@ export function PlayerProfileView({
   const [notFound, setNotFound] = React.useState<boolean>(false);
 
   const { isFollowingPlayer, toggleFollowPlayer } = useFollowedPlayers();
+  const { isInCompare, toggleComparePlayer } = usePlayerCompare();
   const starred = isFollowingPlayer(personId);
+  const compared = isInCompare(personId);
 
   React.useEffect(() => {
     setSelectedLeagueId(initialLeagueId);
@@ -234,6 +238,24 @@ export function PlayerProfileView({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={compared ? 'default' : 'outline'}
+                      data-testid="player-profile-compare-btn"
+                      onClick={() =>
+                        toggleComparePlayer({
+                          personId: profile.personId,
+                          name: profile.name,
+                          teamName: profile.primaryTeamName,
+                        })
+                      }
+                      className="gap-1.5 cursor-pointer"
+                    >
+                      <Scale className="h-3.5 w-3.5" />
+                      <span>{compared ? 'Im Vergleich' : 'Vergleichen'}</span>
+                    </Button>
+
                     <Button
                       type="button"
                       size="sm"

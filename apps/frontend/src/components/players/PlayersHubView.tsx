@@ -5,6 +5,7 @@ import {
   Loader2,
   Plus,
   RefreshCw,
+  Scale,
   Search,
   Star,
   User,
@@ -24,6 +25,7 @@ import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { useFollowedPlayers } from '@/lib/followed-players-storage';
 import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import { useLeagueFavorites } from '@/lib/league-favorites-storage';
+import { usePlayerCompare } from '@/lib/player-compare-storage';
 import { getShareOrigin } from '@/lib/share-utils';
 
 export interface PlayersHubViewProps {
@@ -75,6 +77,8 @@ export function PlayersHubView({
     isFollowingPlayer,
     toggleFollowPlayer,
   } = useFollowedPlayers();
+
+  const { compareIds, isInCompare, toggleComparePlayer } = usePlayerCompare();
 
   const [followedSummaries, setFollowedSummaries] = React.useState<
     GlobalPlayerSummary[]
@@ -355,6 +359,26 @@ export function PlayersHubView({
                     </span>
                   </Badge>
                 )}
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    navigate(
+                      compareIds.length > 0
+                        ? `/players/compare?ids=${compareIds.join(',')}`
+                        : '/players/compare'
+                    )
+                  }
+                  data-testid="players-open-compare-btn"
+                  className="gap-1.5 cursor-pointer"
+                >
+                  <Scale className="h-3.5 w-3.5 text-primary" />
+                  <span>
+                    Vergleichen{compareIds.length > 0 ? ` (${compareIds.length})` : ''}
+                  </span>
+                </Button>
 
                 <Button
                   type="button"
@@ -660,11 +684,15 @@ export function PlayersHubView({
                       <th className="py-2.5 pl-2 pr-3 text-right font-semibold">
                         PF/Sp
                       </th>
+                      <th className="py-2.5 pl-1 pr-3 text-center font-semibold">
+                        Vgl.
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/50">
                     {data.players.map((player, idx) => {
                       const starred = isFollowingPlayer(player.personId);
+                      const compared = isInCompare(player.personId);
 
                       return (
                         <tr
@@ -757,6 +785,33 @@ export function PlayersHubView({
 
                           <td className="py-2.5 pl-2 pr-3 text-right font-mono text-muted-foreground">
                             {player.foulsPg.toFixed(1)}
+                          </td>
+
+                          <td className="py-2.5 pl-1 pr-3 text-center">
+                            <button
+                              type="button"
+                              aria-label={
+                                compared
+                                  ? `${player.name} aus Vergleich entfernen`
+                                  : `${player.name} vergleichen`
+                              }
+                              data-testid={`player-compare-toggle-${player.personId}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleComparePlayer({
+                                  personId: player.personId,
+                                  name: player.name,
+                                  teamName: player.primaryTeamName,
+                                });
+                              }}
+                              className={`inline-flex h-6 w-6 items-center justify-center rounded-md border transition cursor-pointer ${
+                                compared
+                                  ? 'border-primary bg-primary text-primary-foreground'
+                                  : 'border-border/60 bg-background text-muted-foreground hover:border-primary/50 hover:text-primary'
+                              }`}
+                            >
+                              <Scale className="h-3 w-3" />
+                            </button>
                           </td>
                         </tr>
                       );
