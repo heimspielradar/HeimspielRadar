@@ -1857,11 +1857,16 @@ export class LeagueStatsService {
 
       const rawQuota = entry.onePoints?.quota;
 
+      const numericQuota =
+        rawQuota !== undefined && rawQuota !== null ? Number(rawQuota) : null;
+
+      // DBB's onePoints.quota is often a 0..1 ratio (e.g. 0.504 for 50.4%);
+      // compute directly from ftMade/ftAtt when available and normalize ratios otherwise.
       const ftPct =
-        rawQuota !== undefined && rawQuota !== null
-          ? round1(Number(rawQuota))
-          : ftAtt > 0
-            ? round1((ftMade / ftAtt) * 100)
+        ftAtt > 0
+          ? round1((ftMade / ftAtt) * 100)
+          : numericQuota !== null && Number.isFinite(numericQuota)
+            ? round1(numericQuota > 0 && numericQuota <= 1 ? numericQuota * 100 : numericQuota)
             : 0;
 
       const fouls = Number(entry.fouls ?? 0);
