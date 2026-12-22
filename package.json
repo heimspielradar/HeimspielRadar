@@ -11,6 +11,7 @@
     "build:frontend": "nx build frontend",
     "test": "nx run-many -t test",
     "test:backend": "nx test backend",
+    "test:frontend": "nx test frontend",
     "test:e2e": "playwright test",
     "test:scripts": "bash scripts/spawn-remote-agent.test.sh",
     "agent:spawn": "bash scripts/spawn-remote-agent.sh",
