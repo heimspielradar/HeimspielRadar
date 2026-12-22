@@ -88,7 +88,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       includeAssets: [
         'favicon.svg',
         'apple-touch-icon.png',
@@ -172,6 +172,8 @@ export default defineConfig({
       workbox: {
         inlineWorkboxRuntime: true,
         cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
         importScripts: ['/sw-push.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],

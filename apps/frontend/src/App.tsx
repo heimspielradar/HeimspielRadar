@@ -470,9 +470,6 @@ function MainView({
 
       {/* PWA Install Banner */}
       <PwaInstallBanner />
-
-      {/* PWA Service Worker Update / Offline Prompt */}
-      <ReloadPrompt />
     </div>
   );
 }
@@ -717,6 +714,9 @@ function AppContent() {
         lastSyncedAt={lastSyncedAt}
         onNavigate={(path) => navigate(path)}
       />
+
+      {/* Global PWA Service Worker Auto-Update & Status Prompt */}
+      <ReloadPrompt />
     </>
   );
 }
