@@ -517,3 +517,110 @@ export interface MatchStatsResponse {
   topPerformers: MatchBoxscorePlayerRow[];
   preGamePreview: MatchPreGamePreview | null;
 }
+
+export type GlobalPlayerSortMetric = PlayerSortMetric | 'games';
+
+export interface GlobalPlayersQuery {
+  q?: string;
+  leagueId?: number;
+  teamId?: number;
+  minGames?: number;
+  sortBy?: GlobalPlayerSortMetric;
+  sortDir?: 'asc' | 'desc';
+  limit?: number;
+}
+
+export interface GlobalPlayerSummary {
+  personId: number;
+  name: string;
+  jerseyNo: string | null;
+  primaryTeamId: number;
+  primaryTeamName: string;
+  primaryTeamShortName: string;
+  primaryLeagueId: number;
+  primaryLeagueName: string;
+  competitionsCount: number;
+  games: number;
+  pts: number;
+  ppg: number;
+  twoMade: number;
+  threeMade: number;
+  threePg: number;
+  ftMade: number;
+  ftAtt: number;
+  ftPct: number;
+  fouls: number;
+  foulsPg: number;
+  eff: number;
+  effPg: number;
+  hasFullScouting: boolean;
+  rpg?: number;
+  apg?: number;
+  spg?: number;
+  bpg?: number;
+  tpg?: number;
+}
+
+export interface SyncedLeagueCoverageItem {
+  leagueId: number;
+  leagueName: string;
+  playerCount: number;
+}
+
+export interface GlobalPlayersResponse {
+  players: GlobalPlayerSummary[];
+  totalMatched: number;
+  totalCachedPlayers: number;
+  totalCachedLeagues: number;
+  totalCachedMatches: number;
+  syncedLeagues: SyncedLeagueCoverageItem[];
+}
+
+export interface GlobalPlayerCompetitionSummary {
+  leagueId: number;
+  leagueName: string;
+  teamId: number;
+  teamName: string;
+  teamShortName: string;
+  isCup: boolean;
+  games: number;
+  pts: number;
+  ppg: number;
+  threePg: number;
+  ftPct: number;
+  effPg: number;
+}
+
+export interface GlobalPlayerHighlights {
+  highPts: number;
+  highPtsMatchId: number | null;
+  highPtsOpponent: string | null;
+  highThree: number;
+  highEff: number;
+  doubleDigitGames: number;
+  perfectFtGames: number;
+}
+
+export interface GlobalPlayerProfileResponse {
+  personId: number;
+  name: string;
+  jerseyNo: string | null;
+  selectedLeagueId: number | null;
+  primaryTeamId: number;
+  primaryTeamName: string;
+  primaryLeagueId: number;
+  primaryLeagueName: string;
+  competitions: GlobalPlayerCompetitionSummary[];
+  stats: GlobalPlayerSummary;
+  highlights: GlobalPlayerHighlights;
+  percentiles: PlayerPercentiles | null;
+  gameLog: Array<
+    PlayerGameLogEntry & {
+      leagueId: number;
+      leagueName: string;
+      result: string | null;
+      teamOutcome: FormResult | null;
+    }
+  >;
+  hasFullScouting: boolean;
+}

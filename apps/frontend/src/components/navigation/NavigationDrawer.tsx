@@ -9,6 +9,7 @@ import {
   Shield,
   Sparkles,
   Trophy,
+  User,
   Users,
   X,
 } from 'lucide-react';
@@ -58,6 +59,7 @@ export function NavigationDrawer({
   const isListActive = isRadarActive && viewMode === 'list';
   const isLeaguesActive = currentPath.startsWith('/leagues');
   const isTeamsActive = currentPath.startsWith('/teams');
+  const isPlayersActive = currentPath.startsWith('/players');
   const isStoryActive = currentPath.startsWith('/story') || currentPath.startsWith('/creator');
   const isSettingsActive = currentPath.startsWith('/settings');
   const isAdminActive = currentPath.startsWith('/admin');
@@ -292,6 +294,43 @@ export function NavigationDrawer({
               </div>
 
               {isTeamsActive && (
+                <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
+              )}
+            </button>
+
+            {/* 2c. Spieler */}
+            <button
+              type="button"
+              onClick={() => handleItemClick('/players')}
+              data-testid="nav-item-players"
+              className={`flex w-full items-center justify-between rounded-xl border p-3 text-left transition cursor-pointer ${
+                isPlayersActive
+                  ? 'border-primary bg-primary/10 text-primary shadow-xs font-semibold'
+                  : 'border-border/60 bg-card/40 text-muted-foreground hover:border-border hover:bg-muted/60 hover:text-foreground'
+              }`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border ${
+                    isPlayersActive
+                      ? 'border-primary/40 bg-primary/20 text-primary'
+                      : 'border-border/60 bg-muted/40 text-muted-foreground'
+                  }`}
+                >
+                  <User className="h-4 w-4" />
+                </div>
+
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-foreground">
+                    Spieler
+                  </div>
+                  <div className="text-[11px] text-muted-foreground truncate">
+                    Spielersuche, Stats &amp; Bestwerte
+                  </div>
+                </div>
+              </div>
+
+              {isPlayersActive && (
                 <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
               )}
             </button>

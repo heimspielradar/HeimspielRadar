@@ -104,6 +104,27 @@ describe('router URL parsing', () => {
     });
   });
 
+  it('parses /players and /players/:personId with optional ?leagueId=', () => {
+    expect(parseRoute('/players')).toEqual({
+      name: 'players-hub',
+      path: '/players',
+    });
+
+    expect(parseRoute('/players/12345')).toEqual({
+      name: 'player-profile',
+      path: '/players/12345',
+      personId: 12345,
+      leagueId: null,
+    });
+
+    expect(parseRoute('/players/12345', '?leagueId=224')).toEqual({
+      name: 'player-profile',
+      path: '/players/12345',
+      personId: 12345,
+      leagueId: 224,
+    });
+  });
+
   it('parses /teams and canonical /teams/:teamId with optional ?leagueId=', () => {
     expect(parseRoute('/teams')).toEqual({
       name: 'teams-hub',

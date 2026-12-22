@@ -16,6 +16,8 @@ import {
   TeamDetailView,
 } from '@/components/leagues';
 import { SettingsView } from '@/components/settings';
+import { PlayerProfileView } from '@/components/players/PlayerProfileView';
+import { PlayersHubView } from '@/components/players/PlayersHubView';
 import { TeamsHubView } from '@/components/teams';
 import { AppHeader, NavigationDrawer } from '@/components/navigation';
 import { MapContainer } from '@/components/map';
@@ -490,6 +492,27 @@ function AppContent() {
     content = (
       <LeagueDashboardView
         leagueId={route.leagueId}
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
+  } else if (route.name === 'players-hub') {
+    content = (
+      <PlayersHubView
+        lastSyncedAt={lastSyncedAt}
+        onNavigateHome={() => navigate('/')}
+        onOpenNav={() => setIsNavDrawerOpen(true)}
+        navigate={(path) => navigate(path)}
+      />
+    );
+  } else if (route.name === 'player-profile') {
+    content = (
+      <PlayerProfileView
+        key={route.personId}
+        personId={route.personId}
+        initialLeagueId={route.leagueId ?? null}
         lastSyncedAt={lastSyncedAt}
         onNavigateHome={() => navigate('/')}
         onOpenNav={() => setIsNavDrawerOpen(true)}

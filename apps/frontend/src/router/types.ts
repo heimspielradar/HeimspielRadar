@@ -4,6 +4,8 @@ export type RouteName =
   | 'league-dashboard'
   | 'teams-hub'
   | 'team-detail'
+  | 'players-hub'
+  | 'player-profile'
   | 'settings'
   | 'match-detail'
   | 'story-hub'
@@ -37,6 +39,18 @@ export interface TeamDetailRoute {
   name: 'team-detail';
   path: string;
   teamId: number;
+  leagueId?: number | null;
+}
+
+export interface PlayersHubRoute {
+  name: 'players-hub';
+  path: '/players';
+}
+
+export interface PlayerProfileRoute {
+  name: 'player-profile';
+  path: string;
+  personId: number;
   leagueId?: number | null;
 }
 
@@ -84,6 +98,8 @@ export type Route =
   | LeagueDashboardRoute
   | TeamsHubRoute
   | TeamDetailRoute
+  | PlayersHubRoute
+  | PlayerProfileRoute
   | SettingsRoute
   | MatchDetailRoute
   | StoryHubRoute

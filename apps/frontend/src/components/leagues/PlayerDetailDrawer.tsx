@@ -261,6 +261,29 @@ export function PlayerDetailDrawer({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {personId != null && (
+              <button
+                type="button"
+                data-testid="player-drawer-open-full-profile"
+                onClick={() => {
+                  onClose();
+
+                  if (typeof window !== 'undefined') {
+                    window.history.pushState(
+                      {},
+                      '',
+                      `/players/${personId}?leagueId=${leagueId}`
+                    );
+                    window.dispatchEvent(new PopStateEvent('popstate'));
+                  }
+                }}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 text-[11px] font-semibold text-primary transition hover:bg-primary/20 cursor-pointer"
+              >
+                <span>Vollprofil</span>
+                <ChevronRight className="h-3 w-3" />
+              </button>
+            )}
+
             <ShareViewButton
               testId="player-detail-share-button"
               ariaLabel="Spielerprofil teilen"

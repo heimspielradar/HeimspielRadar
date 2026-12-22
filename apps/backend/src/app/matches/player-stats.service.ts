@@ -5,9 +5,16 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { aliasedTable, and, asc, eq } from 'drizzle-orm';
+import { aliasedTable, and, asc, eq, gt, inArray } from 'drizzle-orm';
 import {
   computeMatchPrediction,
+  GlobalPlayerCompetitionSummary,
+  GlobalPlayerHighlights,
+  GlobalPlayerProfileResponse,
+  GlobalPlayersQuery,
+  GlobalPlayersResponse,
+  GlobalPlayerSortMetric,
+  GlobalPlayerSummary,
   LeagueBoxscoreStatusResponse,
   LeagueDashboardResponse,
   LeaguePlayersQuery,
@@ -25,6 +32,7 @@ import {
   PlayerSeasonStatsRow,
   PlayerSortMetric,
   StandingsRow,
+  SyncedLeagueCoverageItem,
   TeamRosterResponse,
 } from '@sundayleague/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
@@ -1539,5 +1547,738 @@ export class PlayerStatsService {
           eq(matchPlayerStats.teamId, teamInternalId)
         )
       );
+  }
+
+  private getGlobalPlayerSortValue(
+    player: GlobalPlayerSummary,
+    metric: GlobalPlayerSortMetric
+  ): number {
+    switch (metric) {
+      case 'games':
+        return player.games;
+      case 'pts':
+        return player.pts;
+      case 'effPg':
+        return player.effPg;
+      case 'threePg':
+        return player.threePg;
+      case 'threeMade':
+        return player.threeMade;
+      case 'ftPct':
+        return player.ftPct;
+      case 'foulsPg':
+        return player.foulsPg;
+      case 'rpg':
+        return player.rpg ?? 0;
+      case 'apg':
+        return player.apg ?? 0;
+      case 'spg':
+        return player.spg ?? 0;
+      case 'ppg':
+      default:
+        return player.ppg;
+    }
+  }
+
+  private aggregateGlobalRows(
+    rows: Array<{
+      matchId: number;
+      leagueId: number;
+      leagueName: string;
+      teamId: number;
+      teamName: string;
+      teamShortName: string | null;
+      personId: number;
+      firstName: string | null;
+      lastName: string | null;
+      jerseyNo: string | null;
+      pts: number;
+      twoMade: number;
+      threeMade: number;
+      ftMade: number;
+      ftAtt: number;
+      fouls: number;
+      eff: number;
+      minutes: number;
+      rebTotal: number;
+      assists: number;
+      steals: number;
+      blocks: number;
+      turnovers: number;
+    }>
+  ): GlobalPlayerSummary[] {
+    interface GlobalAcc {
+      personId: number;
+      firstName: string | null;
+      lastName: string | null;
+      jerseyNo: string | null;
+      teamLeagueCounts: Map<
+        string,
+        {
+          teamId: number;
+          teamName: string;
+          teamShortName: string;
+          leagueId: number;
+          leagueName: string;
+          count: number;
+        }
+      >;
+      leagueIds: Set<number>;
+      games: number;
+      pts: number;
+      twoMade: number;
+      threeMade: number;
+      ftMade: number;
+      ftAtt: number;
+      fouls: number;
+      eff: number;
+      rebTotal: number;
+      assists: number;
+      steals: number;
+      blocks: number;
+      turnovers: number;
+      hasFullScouting: boolean;
+    }
+
+    const byPerson = new Map<number, GlobalAcc>();
+
+    for (const r of rows) {
+      let acc = byPerson.get(r.personId);
+
+      if (!acc) {
+        acc = {
+          personId: r.personId,
+          firstName: r.firstName,
+          lastName: r.lastName,
+          jerseyNo: r.jerseyNo,
+          teamLeagueCounts: new Map(),
+          leagueIds: new Set(),
+          games: 0,
+          pts: 0,
+          twoMade: 0,
+          threeMade: 0,
+          ftMade: 0,
+          ftAtt: 0,
+          fouls: 0,
+          eff: 0,
+          rebTotal: 0,
+          assists: 0,
+          steals: 0,
+          blocks: 0,
+          turnovers: 0,
+          hasFullScouting: false,
+        };
+
+        byPerson.set(r.personId, acc);
+      }
+
+      if (!acc.firstName && r.firstName) {
+        acc.firstName = r.firstName;
+      }
+
+      if (!acc.lastName && r.lastName) {
+        acc.lastName = r.lastName;
+      }
+
+      if (!acc.jerseyNo && r.jerseyNo) {
+        acc.jerseyNo = r.jerseyNo;
+      }
+
+      const tlKey = `${r.leagueId}:${r.teamId}`;
+      const existingTl = acc.teamLeagueCounts.get(tlKey);
+
+      if (existingTl) {
+        existingTl.count += 1;
+      } else {
+        acc.teamLeagueCounts.set(tlKey, {
+          teamId: r.teamId,
+          teamName: r.teamName,
+          teamShortName: r.teamShortName || r.teamName.slice(0, 6),
+          leagueId: r.leagueId,
+          leagueName: r.leagueName,
+          count: 1,
+        });
+      }
+
+      acc.leagueIds.add(r.leagueId);
+      acc.games += 1;
+      acc.pts += r.pts;
+      acc.twoMade += r.twoMade;
+      acc.threeMade += r.threeMade;
+      acc.ftMade += r.ftMade;
+      acc.ftAtt += r.ftAtt;
+      acc.fouls += r.fouls;
+      acc.eff += r.eff;
+      acc.rebTotal += r.rebTotal;
+      acc.assists += r.assists;
+      acc.steals += r.steals;
+      acc.blocks += r.blocks;
+      acc.turnovers += r.turnovers;
+
+      if (r.rebTotal > 0 || r.assists > 0 || r.steals > 0 || r.blocks > 0) {
+        acc.hasFullScouting = true;
+      }
+    }
+
+    const summaries: GlobalPlayerSummary[] = [];
+
+    for (const acc of byPerson.values()) {
+      const sortedTls = [...acc.teamLeagueCounts.values()].sort(
+        (a, b) => b.count - a.count
+      );
+
+      const primary = sortedTls[0];
+
+      if (!primary) {
+        continue;
+      }
+
+      const fullName = [acc.firstName, acc.lastName]
+        .filter((s) => Boolean(s && s.trim()))
+        .join(' ')
+        .trim();
+
+      const g = acc.games;
+      const ftPct = acc.ftAtt > 0 ? Number(((acc.ftMade / acc.ftAtt) * 100).toFixed(1)) : 0;
+
+      const summary: GlobalPlayerSummary = {
+        personId: acc.personId,
+        name: fullName || `Spieler #${acc.personId}`,
+        jerseyNo: acc.jerseyNo,
+        primaryTeamId: primary.teamId,
+        primaryTeamName: primary.teamName,
+        primaryTeamShortName: primary.teamShortName,
+        primaryLeagueId: primary.leagueId,
+        primaryLeagueName: primary.leagueName,
+        competitionsCount: acc.leagueIds.size,
+        games: g,
+        pts: acc.pts,
+        ppg: g > 0 ? Number((acc.pts / g).toFixed(1)) : 0,
+        twoMade: acc.twoMade,
+        threeMade: acc.threeMade,
+        threePg: g > 0 ? Number((acc.threeMade / g).toFixed(1)) : 0,
+        ftMade: acc.ftMade,
+        ftAtt: acc.ftAtt,
+        ftPct,
+        fouls: acc.fouls,
+        foulsPg: g > 0 ? Number((acc.fouls / g).toFixed(1)) : 0,
+        eff: acc.eff,
+        effPg: g > 0 ? Number((acc.eff / g).toFixed(1)) : 0,
+        hasFullScouting: acc.hasFullScouting,
+      };
+
+      if (acc.hasFullScouting && g > 0) {
+        summary.rpg = Number((acc.rebTotal / g).toFixed(1));
+        summary.apg = Number((acc.assists / g).toFixed(1));
+        summary.spg = Number((acc.steals / g).toFixed(1));
+        summary.bpg = Number((acc.blocks / g).toFixed(1));
+        summary.tpg = Number((acc.turnovers / g).toFixed(1));
+      }
+
+      summaries.push(summary);
+    }
+
+    return summaries;
+  }
+
+  /**
+   * Global player search & leaderboard across all synced boxscores (excludes anonymous rows).
+   */
+  async searchGlobalPlayers(
+    query: GlobalPlayersQuery = {}
+  ): Promise<GlobalPlayersResponse> {
+    if (!this.db) {
+      return {
+        players: [],
+        totalMatched: 0,
+        totalCachedPlayers: 0,
+        totalCachedLeagues: 0,
+        totalCachedMatches: 0,
+        syncedLeagues: [],
+      };
+    }
+
+    const conditions = [
+      eq(matchPlayerStats.isAnonymous, false),
+      gt(matchPlayerStats.personId, 0),
+    ];
+
+    if (query.leagueId && Number.isFinite(query.leagueId) && query.leagueId > 0) {
+      conditions.push(eq(matchPlayerStats.leagueId, query.leagueId));
+    }
+
+    if (query.teamId && Number.isFinite(query.teamId) && query.teamId > 0) {
+      conditions.push(eq(matchPlayerStats.teamId, query.teamId));
+    }
+
+    const rawRows = await this.db
+      .select({
+        matchId: matchPlayerStats.matchId,
+        leagueId: matchPlayerStats.leagueId,
+        leagueName: leagues.name,
+        teamId: matchPlayerStats.teamId,
+        teamName: teams.name,
+        teamShortName: teams.shortName,
+        personId: matchPlayerStats.personId,
+        firstName: matchPlayerStats.firstName,
+        lastName: matchPlayerStats.lastName,
+        jerseyNo: matchPlayerStats.jerseyNo,
+        pts: matchPlayerStats.pts,
+        twoMade: matchPlayerStats.twoMade,
+        threeMade: matchPlayerStats.threeMade,
+        ftMade: matchPlayerStats.ftMade,
+        ftAtt: matchPlayerStats.ftAtt,
+        fouls: matchPlayerStats.fouls,
+        eff: matchPlayerStats.eff,
+        minutes: matchPlayerStats.minutes,
+        rebTotal: matchPlayerStats.rebTotal,
+        assists: matchPlayerStats.assists,
+        steals: matchPlayerStats.steals,
+        blocks: matchPlayerStats.blocks,
+        turnovers: matchPlayerStats.turnovers,
+      })
+      .from(matchPlayerStats)
+      .innerJoin(teams, eq(matchPlayerStats.teamId, teams.id))
+      .innerJoin(leagues, eq(matchPlayerStats.leagueId, leagues.id))
+      .where(and(...conditions));
+
+    // Compute coverage metrics from all loaded rows
+    const matchIds = new Set<number>();
+
+    const leaguePlayersMap = new Map<
+      number,
+      { leagueName: string; personIds: Set<number> }
+    >();
+
+    for (const r of rawRows) {
+      matchIds.add(r.matchId);
+      let entry = leaguePlayersMap.get(r.leagueId);
+
+      if (!entry) {
+        entry = { leagueName: r.leagueName, personIds: new Set() };
+        leaguePlayersMap.set(r.leagueId, entry);
+      }
+
+      entry.personIds.add(r.personId);
+    }
+
+    const syncedLeagues: SyncedLeagueCoverageItem[] = [
+      ...leaguePlayersMap.entries(),
+    ]
+      .map(([leagueId, info]) => ({
+        leagueId,
+        leagueName: info.leagueName,
+        playerCount: info.personIds.size,
+      }))
+      .sort((a, b) => b.playerCount - a.playerCount);
+
+    const allSummaries = this.aggregateGlobalRows(rawRows);
+    const totalCachedPlayers = allSummaries.length;
+
+    const search = query.q?.trim().toLowerCase() ?? '';
+    const minGames = query.minGames && query.minGames > 0 ? query.minGames : 1;
+
+    let filtered = allSummaries.filter((p) => {
+      if (p.games < minGames) {
+        return false;
+      }
+
+      if (!search) {
+        return true;
+      }
+
+      return (
+        p.name.toLowerCase().includes(search) ||
+        p.primaryTeamName.toLowerCase().includes(search) ||
+        p.primaryLeagueName.toLowerCase().includes(search)
+      );
+    });
+
+    const sortBy: GlobalPlayerSortMetric = query.sortBy ?? 'ppg';
+    const sortDir = query.sortDir === 'asc' ? 1 : -1;
+
+    filtered = filtered.sort((a, b) => {
+      const diff =
+        this.getGlobalPlayerSortValue(a, sortBy) -
+        this.getGlobalPlayerSortValue(b, sortBy);
+
+      if (diff !== 0) {
+        return diff * sortDir;
+      }
+
+      return b.pts - a.pts;
+    });
+
+    const totalMatched = filtered.length;
+    const limit = Math.min(Math.max(query.limit ?? 80, 1), 250);
+
+    return {
+      players: filtered.slice(0, limit),
+      totalMatched,
+      totalCachedPlayers,
+      totalCachedLeagues: syncedLeagues.length,
+      totalCachedMatches: matchIds.size,
+      syncedLeagues,
+    };
+  }
+
+  /**
+   * Batch summary lookup for followed players & comparison tray.
+   */
+  async getPlayersSummary(personIds: number[]): Promise<GlobalPlayerSummary[]> {
+    const cleanIds = [...new Set(personIds.filter((id) => Number.isFinite(id) && id > 0))].slice(
+      0,
+      25
+    );
+
+    if (!this.db || cleanIds.length === 0) {
+      return [];
+    }
+
+    const rawRows = await this.db
+      .select({
+        matchId: matchPlayerStats.matchId,
+        leagueId: matchPlayerStats.leagueId,
+        leagueName: leagues.name,
+        teamId: matchPlayerStats.teamId,
+        teamName: teams.name,
+        teamShortName: teams.shortName,
+        personId: matchPlayerStats.personId,
+        firstName: matchPlayerStats.firstName,
+        lastName: matchPlayerStats.lastName,
+        jerseyNo: matchPlayerStats.jerseyNo,
+        pts: matchPlayerStats.pts,
+        twoMade: matchPlayerStats.twoMade,
+        threeMade: matchPlayerStats.threeMade,
+        ftMade: matchPlayerStats.ftMade,
+        ftAtt: matchPlayerStats.ftAtt,
+        fouls: matchPlayerStats.fouls,
+        eff: matchPlayerStats.eff,
+        minutes: matchPlayerStats.minutes,
+        rebTotal: matchPlayerStats.rebTotal,
+        assists: matchPlayerStats.assists,
+        steals: matchPlayerStats.steals,
+        blocks: matchPlayerStats.blocks,
+        turnovers: matchPlayerStats.turnovers,
+      })
+      .from(matchPlayerStats)
+      .innerJoin(teams, eq(matchPlayerStats.teamId, teams.id))
+      .innerJoin(leagues, eq(matchPlayerStats.leagueId, leagues.id))
+      .where(
+        and(
+          eq(matchPlayerStats.isAnonymous, false),
+          inArray(matchPlayerStats.personId, cleanIds)
+        )
+      );
+
+    const summaries = this.aggregateGlobalRows(rawRows);
+    const byId = new Map(summaries.map((s) => [s.personId, s]));
+    const ordered: GlobalPlayerSummary[] = [];
+
+    for (const id of cleanIds) {
+      const hit = byId.get(id);
+
+      if (hit) {
+        ordered.push(hit);
+      }
+    }
+
+    return ordered;
+  }
+
+  /**
+   * Canonical cross-competition player profile (/api/players/:personId?leagueId=).
+   */
+  async getGlobalPlayerProfile(
+    personId: number,
+    leagueId?: number | null
+  ): Promise<GlobalPlayerProfileResponse> {
+    if (!this.db) {
+      throw new NotFoundException(`Player ${personId} not found`);
+    }
+
+    const homeTeamAlias = aliasedTable(teams, 'home_t');
+    const guestTeamAlias = aliasedTable(teams, 'guest_t');
+
+    const rows = await this.db
+      .select({
+        matchId: matchPlayerStats.matchId,
+        leagueId: matchPlayerStats.leagueId,
+        leagueName: leagues.name,
+        teamId: matchPlayerStats.teamId,
+        teamName: teams.name,
+        teamShortName: teams.shortName,
+        personId: matchPlayerStats.personId,
+        firstName: matchPlayerStats.firstName,
+        lastName: matchPlayerStats.lastName,
+        jerseyNo: matchPlayerStats.jerseyNo,
+        pts: matchPlayerStats.pts,
+        twoMade: matchPlayerStats.twoMade,
+        threeMade: matchPlayerStats.threeMade,
+        ftMade: matchPlayerStats.ftMade,
+        ftAtt: matchPlayerStats.ftAtt,
+        fouls: matchPlayerStats.fouls,
+        eff: matchPlayerStats.eff,
+        minutes: matchPlayerStats.minutes,
+        rebTotal: matchPlayerStats.rebTotal,
+        assists: matchPlayerStats.assists,
+        steals: matchPlayerStats.steals,
+        blocks: matchPlayerStats.blocks,
+        turnovers: matchPlayerStats.turnovers,
+        matchDay: matches.matchDay,
+        kickoffDate: matches.kickoffDate,
+        result: matches.result,
+        homeTeamId: matches.homeTeamId,
+        guestTeamId: matches.guestTeamId,
+        homeTeamName: homeTeamAlias.name,
+        homeTeamShortName: homeTeamAlias.shortName,
+        guestTeamName: guestTeamAlias.name,
+        guestTeamShortName: guestTeamAlias.shortName,
+      })
+      .from(matchPlayerStats)
+      .innerJoin(matches, eq(matchPlayerStats.matchId, matches.id))
+      .innerJoin(teams, eq(matchPlayerStats.teamId, teams.id))
+      .innerJoin(leagues, eq(matchPlayerStats.leagueId, leagues.id))
+      .innerJoin(homeTeamAlias, eq(matches.homeTeamId, homeTeamAlias.id))
+      .innerJoin(guestTeamAlias, eq(matches.guestTeamId, guestTeamAlias.id))
+      .where(
+        and(
+          eq(matchPlayerStats.personId, personId),
+          eq(matchPlayerStats.isAnonymous, false)
+        )
+      )
+      .orderBy(asc(matches.kickoffDate), asc(matches.matchDay));
+
+    if (rows.length === 0) {
+      throw new NotFoundException(`Player ${personId} not found`);
+    }
+
+    // Build competition pills across all leagues/cups
+    const compMap = new Map<
+      number,
+      {
+        leagueId: number;
+        leagueName: string;
+        teamId: number;
+        teamName: string;
+        teamShortName: string;
+        games: number;
+        pts: number;
+        threeMade: number;
+        ftMade: number;
+        ftAtt: number;
+        eff: number;
+      }
+    >();
+
+    for (const r of rows) {
+      let comp = compMap.get(r.leagueId);
+
+      if (!comp) {
+        comp = {
+          leagueId: r.leagueId,
+          leagueName: r.leagueName,
+          teamId: r.teamId,
+          teamName: r.teamName,
+          teamShortName: r.teamShortName || r.teamName.slice(0, 6),
+          games: 0,
+          pts: 0,
+          threeMade: 0,
+          ftMade: 0,
+          ftAtt: 0,
+          eff: 0,
+        };
+
+        compMap.set(r.leagueId, comp);
+      }
+
+      comp.games += 1;
+      comp.pts += r.pts;
+      comp.threeMade += r.threeMade;
+      comp.ftMade += r.ftMade;
+      comp.ftAtt += r.ftAtt;
+      comp.eff += r.eff;
+    }
+
+    const competitions: GlobalPlayerCompetitionSummary[] = [
+      ...compMap.values(),
+    ]
+      .map((c) => ({
+        leagueId: c.leagueId,
+        leagueName: c.leagueName,
+        teamId: c.teamId,
+        teamName: c.teamName,
+        teamShortName: c.teamShortName,
+        isCup: /pokal|cup/i.test(c.leagueName),
+        games: c.games,
+        pts: c.pts,
+        ppg: c.games > 0 ? Number((c.pts / c.games).toFixed(1)) : 0,
+        threePg: c.games > 0 ? Number((c.threeMade / c.games).toFixed(1)) : 0,
+        ftPct: c.ftAtt > 0 ? Number(((c.ftMade / c.ftAtt) * 100).toFixed(1)) : 0,
+        effPg: c.games > 0 ? Number((c.eff / c.games).toFixed(1)) : 0,
+      }))
+      .sort((a, b) => b.games - a.games);
+
+    const selectedLeagueId =
+      leagueId != null && compMap.has(leagueId) ? leagueId : null;
+
+    const scopedRows =
+      selectedLeagueId != null
+        ? rows.filter((r) => r.leagueId === selectedLeagueId)
+        : rows;
+
+    const aggregated = this.aggregateGlobalRows(scopedRows);
+    const stats = aggregated[0];
+
+    if (!stats) {
+      throw new NotFoundException(`Player ${personId} not found`);
+    }
+
+    // Build season highlights & gameLog
+    let highPts = 0;
+    let highPtsMatchId: number | null = null;
+    let highPtsOpponent: string | null = null;
+    let highThree = 0;
+    let highEff = 0;
+    let doubleDigitGames = 0;
+    let perfectFtGames = 0;
+
+    const gameLog: GlobalPlayerProfileResponse['gameLog'] = scopedRows.map(
+      (r) => {
+        const isHome = r.teamId === r.homeTeamId;
+        const opponentTeamId = isHome ? r.guestTeamId : r.homeTeamId;
+        const opponentName = isHome ? r.guestTeamName : r.homeTeamName;
+
+        const opponentShortName = isHome
+          ? r.guestTeamShortName || r.guestTeamName.slice(0, 6)
+          : r.homeTeamShortName || r.homeTeamName.slice(0, 6);
+
+        const parsedScore = parseMatchScore(r.result);
+        let teamOutcome: 'W' | 'L' | null = null;
+        let teamScore: number | null = null;
+        let oppScore: number | null = null;
+
+        if (parsedScore) {
+          teamScore = isHome ? parsedScore.homePts : parsedScore.guestPts;
+          oppScore = isHome ? parsedScore.guestPts : parsedScore.homePts;
+          teamOutcome = teamScore >= oppScore ? 'W' : 'L';
+        }
+
+        if (r.pts > highPts) {
+          highPts = r.pts;
+          highPtsMatchId = r.matchId;
+          highPtsOpponent = opponentName;
+        }
+
+        if (r.threeMade > highThree) {
+          highThree = r.threeMade;
+        }
+
+        if (r.eff > highEff) {
+          highEff = r.eff;
+        }
+
+        if (r.pts >= 10) {
+          doubleDigitGames += 1;
+        }
+
+        if (r.ftAtt >= 3 && r.ftMade === r.ftAtt) {
+          perfectFtGames += 1;
+        }
+
+        const entry: GlobalPlayerProfileResponse['gameLog'][number] = {
+          matchId: r.matchId,
+          leagueId: r.leagueId,
+          leagueName: r.leagueName,
+          matchDay: r.matchDay,
+          kickoffDate: r.kickoffDate,
+          opponentTeamId,
+          opponentName,
+          opponentShortName,
+          isHome,
+          teamScore,
+          oppScore,
+          result: r.result ?? null,
+          teamOutcome,
+          pts: r.pts,
+          twoMade: r.twoMade,
+          threeMade: r.threeMade,
+          ftMade: r.ftMade,
+          ftAtt: r.ftAtt,
+          fouls: r.fouls,
+          eff: r.eff,
+        };
+
+        if (stats.hasFullScouting) {
+          entry.min = r.minutes;
+          entry.reb = r.rebTotal;
+          entry.ast = r.assists;
+          entry.stl = r.steals;
+          entry.blk = r.blocks;
+          entry.to = r.turnovers;
+        }
+
+        return entry;
+      }
+    );
+
+    const highlights: GlobalPlayerHighlights = {
+      highPts,
+      highPtsMatchId,
+      highPtsOpponent,
+      highThree,
+      highEff,
+      doubleDigitGames,
+      perfectFtGames,
+    };
+
+    // Compute league percentiles using selected league or primary league
+    let percentiles: PlayerPercentiles | null = null;
+    const pctLeagueId = selectedLeagueId ?? stats.primaryLeagueId;
+
+    try {
+      const leagueDetail = await this.getPlayerDetail(pctLeagueId, personId);
+      percentiles = leagueDetail.percentiles;
+    } catch {
+      percentiles = null;
+    }
+
+    return {
+      personId: stats.personId,
+      name: stats.name,
+      jerseyNo: stats.jerseyNo,
+      selectedLeagueId,
+      primaryTeamId: stats.primaryTeamId,
+      primaryTeamName: stats.primaryTeamName,
+      primaryLeagueId: stats.primaryLeagueId,
+      primaryLeagueName: stats.primaryLeagueName,
+      competitions,
+      stats,
+      highlights,
+      percentiles,
+      gameLog,
+      hasFullScouting: stats.hasFullScouting,
+    };
+  }
+
+  /**
+   * Triggers background boxscore sync for a league from the Players Hub.
+   */
+  async enqueueLeagueBoxscoresForPlayers(
+    leagueId: number
+  ): Promise<LeagueBoxscoreStatusResponse | null> {
+    if (!this.db || !this.boxscoreSyncService) {
+      return null;
+    }
+
+    const league = await this.db.query.leagues.findFirst({
+      where: eq(leagues.id, leagueId),
+    });
+
+    if (!league) {
+      throw new NotFoundException(`League ${leagueId} not found`);
+    }
+
+    return this.boxscoreSyncService.enqueueLeagueBoxscoreSync(league.dbbId);
   }
 }
