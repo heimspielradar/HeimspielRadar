@@ -40,7 +40,7 @@
     "@nx/js": "24.0.5",
     "@nx/nest": "24.0.5",
     "@nx/node": "24.0.5",
-    "@nx/web": "24.0.5",
+    "@nx/web": "24.2.1",
     "@nx/webpack": "24.0.5",
     "@nx/workspace": "24.0.5",
     "@oxlint/plugins": "^1.98.0",
@@ -68,7 +68,7 @@
     "vite-plugin-pwa": "^2.0.0",
     "webpack": "~5.110.0",
     "webpack-cli": "^7.0.0",
-    "webpack-dev-server": "^5.2.1"
+    "webpack-dev-server": "^6.4.1"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.14",
