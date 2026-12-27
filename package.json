@@ -68,7 +68,7 @@
     "vite-plugin-pwa": "^2.0.0",
     "webpack": "~5.110.0",
     "webpack-cli": "^7.0.0",
-    "webpack-dev-server": "^5.2.1"
+    "webpack-dev-server": "^6.4.1"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.15",
