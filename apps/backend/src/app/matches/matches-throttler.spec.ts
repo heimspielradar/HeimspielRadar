@@ -1,7 +1,7 @@
 import { INestApplication, Module } from '@nestjs/common';
 import { APP_GUARD, NestFactory } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
-import type { CreateKioskSubmissionDto, HealthCheckResponse, Match } from '@sundayleague/shared-types';
+import type { CreateKioskSubmissionDto, HealthCheckResponse, Match } from '@heimspielradar/shared-types';
 import { HealthController } from '../health/health.controller';
 import { HealthService } from '../health/health.service';
 import { CloudflareThrottlerGuard } from '../throttler/cloudflare-throttler.guard';

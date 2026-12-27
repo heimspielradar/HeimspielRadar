@@ -41,7 +41,7 @@ import {
   type TeamsQuery,
   type TeamSummary,
   type TeamSummaryStanding,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { getSampleLeagues, getSampleMatches } from './sample-matches';
 
 function parseScore(result?: string | null): [number, number] | null {

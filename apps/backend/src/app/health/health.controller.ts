@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
-import { HealthCheckResponse } from '@sundayleague/shared-types';
+import { HealthCheckResponse } from '@heimspielradar/shared-types';
 import { HealthService } from './health.service';
 
 @SkipThrottle()

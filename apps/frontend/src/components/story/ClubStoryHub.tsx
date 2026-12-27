@@ -7,7 +7,7 @@ import {
   MapPin,
   Sparkles,
 } from 'lucide-react';
-import type { Match, TeamSuggestion } from '@sundayleague/shared-types';
+import type { Match, TeamSuggestion } from '@heimspielradar/shared-types';
 import { TeamSearchInput } from '@/components/filters/shared/TeamSearchInput';
 import { Button } from '@/components/ui/button';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';

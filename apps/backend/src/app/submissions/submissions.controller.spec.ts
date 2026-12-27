@@ -5,7 +5,7 @@ import type {
   CreateKioskSubmissionDto,
   UpdateSubmissionDto,
   VenueSubmission,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { SubmissionsController } from './submissions.controller';
 import { SubmissionsService } from './submissions.service';
 

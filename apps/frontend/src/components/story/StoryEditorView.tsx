@@ -7,7 +7,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDate, formatKickoffTime } from '@/lib/date-utils';
 import { getMatchShareUrl, shareMatchStory } from '@/lib/share-utils';

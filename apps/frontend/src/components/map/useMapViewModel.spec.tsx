@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import type { Match, Venue } from '@sundayleague/shared-types';
+import type { Match, Venue } from '@heimspielradar/shared-types';
 import {
   computeTeamBounds,
   createRadiusGeoJson,

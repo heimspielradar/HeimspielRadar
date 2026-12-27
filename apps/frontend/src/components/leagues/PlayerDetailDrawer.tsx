@@ -22,7 +22,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { PlayerGameLogEntry } from '@sundayleague/shared-types';
+import type { PlayerGameLogEntry } from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';
 import { useTheme } from '@/hooks';

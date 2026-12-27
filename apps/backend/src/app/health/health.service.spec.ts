@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { HealthCheckResponse } from '@sundayleague/shared-types';
+import { HealthCheckResponse } from '@heimspielradar/shared-types';
 import { ScraperService } from '../scraper/scraper.service';
 import { HealthService } from './health.service';
 

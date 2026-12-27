@@ -1,4 +1,4 @@
-import type { OpponentScoutingBrief } from '@sundayleague/shared-types';
+import type { OpponentScoutingBrief } from '@heimspielradar/shared-types';
 
 const CARD_WIDTH = 1080;
 const CARD_HEIGHT = 1350;

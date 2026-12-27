@@ -5,7 +5,7 @@ import type {
   Match,
   StandingsRow,
   TeamShootingStats,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { formatDisplayDate } from '@/lib/date-utils';
 

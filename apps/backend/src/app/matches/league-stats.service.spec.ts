@@ -1,6 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { FormResult, TeamGameMargin } from '@sundayleague/shared-types';
+import { FormResult, TeamGameMargin } from '@heimspielradar/shared-types';
 import { SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { DRIZZLE_DB } from '../database/database.module';

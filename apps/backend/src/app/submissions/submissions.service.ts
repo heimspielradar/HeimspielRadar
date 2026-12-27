@@ -13,7 +13,7 @@ import type {
   VenueSubmissionData,
   VenueSubmissionScope,
   VenueSubmissionStatus,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import {
   leagues,

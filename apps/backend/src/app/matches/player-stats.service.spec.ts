@@ -6,7 +6,7 @@ import {
   LeagueBoxscoreStatusResponse,
   LeagueDashboardResponse,
   MatchBoxscorePlayerRow,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { DRIZZLE_DB } from '../database/database.module';
 import {
   leagues,

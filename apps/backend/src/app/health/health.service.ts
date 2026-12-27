@@ -2,7 +2,7 @@ import { execSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Injectable } from '@nestjs/common';
-import { HealthCheckResponse } from '@sundayleague/shared-types';
+import { HealthCheckResponse } from '@heimspielradar/shared-types';
 import { ScraperService } from '../scraper/scraper.service';
 
 function resolveDefaultBackendVersion(): string {

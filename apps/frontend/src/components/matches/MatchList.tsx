@@ -5,7 +5,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { MatchTile } from './MatchTile';

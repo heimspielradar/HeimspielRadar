@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { League } from '@sundayleague/shared-types';
+import type { League } from '@heimspielradar/shared-types';
 import { getSampleLeagues } from './sample-matches';
 
 export interface UseLeaguesResult {

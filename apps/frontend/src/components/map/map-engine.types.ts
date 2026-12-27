@@ -1,4 +1,4 @@
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import type { VenueGroup } from './map-utils';
 
 export type MapEngineType = 'maplibre';

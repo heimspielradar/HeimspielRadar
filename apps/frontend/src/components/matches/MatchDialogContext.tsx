@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { useOverlay } from '@/router';
 import { GameReminderDialog } from './GameReminderDialog';
 import { KioskSubmissionModal } from './KioskSubmissionModal';

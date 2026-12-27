@@ -6,7 +6,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
-      '@sundayleague/shared-types': path.resolve(
+      '@heimspielradar/shared-types': path.resolve(
         import.meta.dirname,
         '../../libs/shared-types/src/index.ts',
       ),

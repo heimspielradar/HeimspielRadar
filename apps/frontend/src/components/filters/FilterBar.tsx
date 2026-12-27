@@ -15,7 +15,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { League, TeamSuggestion } from '@sundayleague/shared-types';
+import type { League, TeamSuggestion } from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';

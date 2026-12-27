@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import type { Match, MatchStatsResponse } from '@sundayleague/shared-types';
+import type { Match, MatchStatsResponse } from '@heimspielradar/shared-types';
 import { MatchesController } from './matches.controller';
 import { MatchesService } from './matches.service';
 import { PlayerStatsService } from './player-stats.service';

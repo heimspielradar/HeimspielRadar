@@ -17,7 +17,7 @@ import {
   PlayerSortMetric,
   TeamDetailResponse,
   TeamRosterResponse,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { BoxscoreSyncService } from '../scraper/boxscore-sync.service';
 import { LeagueStatsService } from './league-stats.service';
 import { PlayerStatsService } from './player-stats.service';

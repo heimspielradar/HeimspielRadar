@@ -28,7 +28,7 @@ import type {
   TeamGameMargin,
   TeamQuarterStats,
   TeamShootingStats,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { useTheme } from '@/hooks';
 import {
   getLeagueChartPalette,

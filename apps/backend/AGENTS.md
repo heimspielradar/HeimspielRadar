@@ -9,7 +9,7 @@ This document is the primary reference for AI agents working on the Sundayleague
 Sundayleague is a platform for finding amateur sports matches nearby on any given date via a map interface.
 
 - **Framework:** NestJS (inside an Nx Monorepo at `apps/backend`)
-- **Shared Types:** `@sundayleague/shared-types` at `libs/shared-types`
+- **Shared Types:** `@heimspielradar/shared-types` at `libs/shared-types`
 - **Database & ORM:** PostgreSQL (Self-Hosted on Pi or Remote) via **Drizzle ORM** (`apps/backend/src/app/database/`)
 - **Environment:** `.env.local` and `.env` are automatically merged in both NestJS and `drizzle.config.ts` (`.env.local` takes precedence)
 - **Current Core Modules:**

@@ -22,7 +22,7 @@ import {
   type SimulatedWinnerSide,
   type SimulationPicksMap,
   type StandingsRow,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';

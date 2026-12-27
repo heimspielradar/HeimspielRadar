@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import {
   BoxscoreSyncQueueStatus,
   LeagueBoxscoreStatusResponse,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import {
   leagues,

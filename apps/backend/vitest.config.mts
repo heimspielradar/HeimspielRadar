@@ -11,7 +11,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@sundayleague/shared-types': path.resolve(
+      '@heimspielradar/shared-types': path.resolve(
         import.meta.dirname,
         '../../libs/shared-types/src/index.ts',
       ),

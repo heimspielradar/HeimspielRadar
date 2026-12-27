@@ -1,4 +1,4 @@
-import type { League } from '@sundayleague/shared-types';
+import type { League } from '@heimspielradar/shared-types';
 import { STUTTGART_FALLBACK } from './geo-utils';
 import {
   createMatchFilters,

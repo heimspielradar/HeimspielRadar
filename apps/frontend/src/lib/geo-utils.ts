@@ -17,7 +17,7 @@ export const STUTTGART_FALLBACK: LocationReference = {
   name: 'Stuttgart',
 };
 
-export { calculateDistanceKm } from '@sundayleague/shared-types';
+export { calculateDistanceKm } from '@heimspielradar/shared-types';
 
 /**
  * Formats distance with unit suffix.

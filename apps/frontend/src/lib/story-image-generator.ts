@@ -1,4 +1,4 @@
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { formatDisplayDate, formatKickoffTime } from './date-utils';
 
 export type StoryTheme = 'classic' | 'vintage' | 'halloween';

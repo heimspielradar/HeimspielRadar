@@ -22,7 +22,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import type { GlobalPlayerProfileResponse } from '@sundayleague/shared-types';
+import type { GlobalPlayerProfileResponse } from '@heimspielradar/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

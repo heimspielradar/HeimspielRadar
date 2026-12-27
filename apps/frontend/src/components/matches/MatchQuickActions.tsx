@@ -10,7 +10,7 @@ import {
   Share2,
   Trophy,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { getMatchLinks } from '@/lib/match-links';
 import { getLeadTimeLabel, useReminders } from '@/lib/reminder-storage';
 import { shareMatch } from '@/lib/share-utils';

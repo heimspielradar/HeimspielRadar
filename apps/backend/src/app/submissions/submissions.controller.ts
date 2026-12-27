@@ -16,7 +16,7 @@ import type {
   CreateKioskSubmissionDto,
   UpdateSubmissionDto,
   VenueSubmission,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { AdminApiGuard, verifyAdminToken } from '../admin';
 import { SubmissionsService } from './submissions.service';
 

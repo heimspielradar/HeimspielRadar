@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Loader2, MapPin, Search, Trophy, X } from 'lucide-react';
-import type { TeamSuggestion } from '@sundayleague/shared-types';
+import type { TeamSuggestion } from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

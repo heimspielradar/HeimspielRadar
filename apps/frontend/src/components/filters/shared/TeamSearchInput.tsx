@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Loader2, Search, X } from 'lucide-react';
-import type { TeamSuggestion } from '@sundayleague/shared-types';
+import type { TeamSuggestion } from '@heimspielradar/shared-types';
 import { getSampleMatches } from '@/lib/sample-matches';
 import { Button } from '@/components/ui/button';
 

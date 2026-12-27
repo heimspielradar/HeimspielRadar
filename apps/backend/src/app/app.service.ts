@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ApiResponse } from '@sundayleague/shared-types';
+import { ApiResponse } from '@heimspielradar/shared-types';
 
 @Injectable()
 export class AppService {
