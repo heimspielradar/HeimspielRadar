@@ -229,13 +229,13 @@ describe('GeocoderService', () => {
   describe('Secondary Provider (Photon Komoot API) & Offline BaWü Centroid Fallbacks', () => {
     it('should fall back to Photon Komoot API when Nominatim returns empty results', async () => {
       fetchSpy.mockImplementation(async (input: string | URL | Request) => {
-        const urlStr = String(input);
+        const hostname = new URL(String(input)).hostname;
 
-        if (urlStr.includes('nominatim.openstreetmap.org')) {
+        if (hostname === 'nominatim.openstreetmap.org') {
           return new Response(JSON.stringify([]), { status: 200 });
         }
 
-        if (urlStr.includes('photon.komoot.io')) {
+        if (hostname === 'photon.komoot.io') {
           return new Response(
             JSON.stringify({
               features: [
@@ -273,15 +273,15 @@ describe('GeocoderService', () => {
       let photonCalls = 0;
 
       fetchSpy.mockImplementation(async (input: string | URL | Request) => {
-        const urlStr = String(input);
+        const hostname = new URL(String(input)).hostname;
 
-        if (urlStr.includes('nominatim.openstreetmap.org')) {
+        if (hostname === 'nominatim.openstreetmap.org') {
           nominatimCalls++;
 
           return new Response('Too Many Requests', { status: 429 });
         }
 
-        if (urlStr.includes('photon.komoot.io')) {
+        if (hostname === 'photon.komoot.io') {
           photonCalls++;
 
           return new Response(
