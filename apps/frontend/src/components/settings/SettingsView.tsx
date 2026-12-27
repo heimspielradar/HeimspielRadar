@@ -215,8 +215,8 @@ export function SettingsView({
     }
   };
 
-  const frontendVersion =
-    typeof __FRONTEND_VERSION__ !== 'undefined' ? __FRONTEND_VERSION__ : '0.1.0';
+  const gitCommitSha =
+    typeof __GIT_COMMIT_SHA__ !== 'undefined' ? __GIT_COMMIT_SHA__ : 'dev';
 
   const backLink = React.useMemo(() => {
     if (subView !== null) {
@@ -1092,7 +1092,7 @@ export function SettingsView({
 
                   <div className="flex items-center gap-2 shrink-0 ml-2">
                     <Badge variant="outline" className="font-mono text-[10px]">
-                      v{frontendVersion} • {isOnline ? 'Online' : 'Offline'}
+                      {gitCommitSha} • {isOnline ? 'Online' : 'Offline'}
                     </Badge>
 
                     <ChevronRight className="h-4 w-4 text-muted-foreground" />

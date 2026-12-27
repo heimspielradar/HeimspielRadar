@@ -89,9 +89,10 @@ export function getActiveVerbaende(): readonly VerbandInfo[] {
 
 @Injectable()
 export class ScraperService {
+  private static readonly LAST_SYNCED_CACHE_TTL_MS = 60_000;
   private readonly logger = new Logger(ScraperService.name);
   private lastSyncedAt: Date | null = null;
-  private hasLoadedLastSyncedAt = false;
+  private lastSyncedAtLoadedAt = 0;
   private isSyncRunning = false;
   private activeSyncRunId: number | null = null;
 
@@ -602,7 +603,7 @@ export class ScraperService {
       const durationMs = Date.now() - startTime;
       const completionDate = new Date();
 
-      this.lastSyncedAt = completionDate;
+      this.setLastSyncedAt(completionDate);
       await this.persistLastSyncedAt(completionDate);
 
       this.logger.log(
@@ -734,7 +735,7 @@ export class ScraperService {
     const durationMs = Date.now() - startTime;
     const completionDate = new Date();
 
-    this.lastSyncedAt = completionDate;
+    this.setLastSyncedAt(completionDate);
     await this.persistLastSyncedAt(completionDate);
 
     this.logger.log(
@@ -1355,7 +1356,7 @@ export class ScraperService {
       const durationMs = Date.now() - startTime;
       const completionDate = new Date();
 
-      this.lastSyncedAt = completionDate;
+      this.setLastSyncedAt(completionDate);
       await this.persistLastSyncedAt(completionDate);
 
       this.logger.log(
@@ -1481,7 +1482,7 @@ export class ScraperService {
     const durationMs = Date.now() - startTime;
     const completionDate = new Date();
 
-    this.lastSyncedAt = completionDate;
+    this.setLastSyncedAt(completionDate);
     await this.persistLastSyncedAt(completionDate);
 
     this.logger.log(
@@ -1787,20 +1788,25 @@ export class ScraperService {
 
   /**
    * Returns the ISO timestamp of the last successful sync.
-   * Checks in-memory cache first, then the system_settings table once,
-   * and finally falls back to the latest updatedAt among matches and leagues.
-   * Subsequent calls read strictly from memory so /api/health does not prevent DB scale-to-zero.
+   * Uses a short in-memory TTL (60s) so separate API containers pick up
+   * sync timestamps written by the dedicated admin/worker container.
    */
   async getLastSyncedAt(): Promise<string | null> {
-    if (this.lastSyncedAt) {
-      return this.lastSyncedAt.toISOString();
+    const now = Date.now();
+
+    const isCacheFresh =
+      this.lastSyncedAtLoadedAt > 0 &&
+      now - this.lastSyncedAtLoadedAt < ScraperService.LAST_SYNCED_CACHE_TTL_MS;
+
+    if (isCacheFresh) {
+      return this.lastSyncedAt ? this.lastSyncedAt.toISOString() : null;
     }
 
-    if (this.hasLoadedLastSyncedAt || !this.db) {
-      return null;
+    if (!this.db) {
+      return this.lastSyncedAt ? this.lastSyncedAt.toISOString() : null;
     }
 
-    this.hasLoadedLastSyncedAt = true;
+    this.lastSyncedAtLoadedAt = now;
 
     try {
       const [setting] = await this.db
@@ -1850,12 +1856,12 @@ export class ScraperService {
       this.logger.warn('Failed to query fallback sync timestamp from database:', err);
     }
 
-    return null;
+    return this.lastSyncedAt ? this.lastSyncedAt.toISOString() : null;
   }
 
   setLastSyncedAt(date: Date | null): void {
     this.lastSyncedAt = date;
-    this.hasLoadedLastSyncedAt = date !== null;
+    this.lastSyncedAtLoadedAt = date !== null ? Date.now() : 0;
   }
 
   private async persistLastSyncedAt(date: Date): Promise<void> {

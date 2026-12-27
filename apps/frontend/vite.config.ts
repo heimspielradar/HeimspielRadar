@@ -54,8 +54,10 @@ function getFrontendVersion(): string {
 }
 
 function getGitCommitSha(): string {
-  if (process.env.GIT_COMMIT_SHA) {
-    return process.env.GIT_COMMIT_SHA.slice(0, 7);
+  const envSha = process.env.GIT_COMMIT_SHA || process.env.CF_PAGES_COMMIT_SHA;
+
+  if (envSha) {
+    return envSha.slice(0, 7);
   }
 
   try {
