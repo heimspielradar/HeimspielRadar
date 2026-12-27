@@ -15,8 +15,8 @@
     "src/**/*.ts"
   ],
   "exclude": [
-    "jest.config.ts",
-    "jest.config.cts",
+    "vitest.config.ts",
+    "vitest.config.mts",
     "src/**/*.spec.ts",
     "src/**/*.test.ts"
   ]

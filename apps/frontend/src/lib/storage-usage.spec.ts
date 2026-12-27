@@ -115,7 +115,7 @@ describe('storage-usage', () => {
     });
 
     it('inspects cache storage keys and calculates sizes', async () => {
-      const mockMatch = jest.fn().mockImplementation((req: { url: string }) => {
+      const mockMatch = vi.fn().mockImplementation((req: { url: string }) => {
         if (req.url.includes('item1')) {
           return Promise.resolve({
             headers: {
@@ -135,7 +135,7 @@ describe('storage-usage', () => {
       });
 
       const mockCache = {
-        keys: jest.fn().mockResolvedValue([
+        keys: vi.fn().mockResolvedValue([
           { url: 'https://example.com/item1' },
           { url: 'https://example.com/item2' },
         ]),
@@ -143,8 +143,8 @@ describe('storage-usage', () => {
       };
 
       const mockCaches = {
-        keys: jest.fn().mockResolvedValue(['v1-cache']),
-        open: jest.fn().mockResolvedValue(mockCache),
+        keys: vi.fn().mockResolvedValue(['v1-cache']),
+        open: vi.fn().mockResolvedValue(mockCache),
       };
 
       Object.defineProperty(globalThis.window, 'caches', {
@@ -162,7 +162,7 @@ describe('storage-usage', () => {
 
   describe('getStorageUsageEstimate', () => {
     it('combines navigator.storage.estimate and local measures as fallback when window.caches is undefined', async () => {
-      const mockEstimate = jest.fn().mockResolvedValue({
+      const mockEstimate = vi.fn().mockResolvedValue({
         usage: 10240,
         quota: 1048576,
       });
@@ -193,11 +193,11 @@ describe('storage-usage', () => {
       const actualCacheBytes = tile1Bytes + tile2Bytes;
 
       const mockCache = {
-        keys: jest.fn().mockResolvedValue([
+        keys: vi.fn().mockResolvedValue([
           { url: 'https://tiles.openfreemap.org/tile1.pbf' },
           { url: 'https://tiles.openfreemap.org/tile2.pbf' },
         ]),
-        match: jest.fn().mockImplementation((req: { url: string }) => {
+        match: vi.fn().mockImplementation((req: { url: string }) => {
           if (req.url.includes('tile1')) {
             return Promise.resolve({
               headers: {
@@ -215,8 +215,8 @@ describe('storage-usage', () => {
       };
 
       const mockCaches = {
-        keys: jest.fn().mockResolvedValue(['map-tiles-cache']),
-        open: jest.fn().mockResolvedValue(mockCache),
+        keys: vi.fn().mockResolvedValue(['map-tiles-cache']),
+        open: vi.fn().mockResolvedValue(mockCache),
       };
 
       Object.defineProperty(globalThis.window, 'caches', {
@@ -228,7 +228,7 @@ describe('storage-usage', () => {
       // Chromium QuotaManager reports ~1.6 GB usage due to ~7 MB security padding per opaque response
       const inflatedUsage = Math.round(1606.2 * 1024 * 1024);
 
-      const mockEstimate = jest.fn().mockResolvedValue({
+      const mockEstimate = vi.fn().mockResolvedValue({
         usage: inflatedUsage,
         quota: 10 * 1024 * 1024 * 1024,
       });
@@ -262,7 +262,7 @@ describe('storage-usage', () => {
       Object.defineProperty(globalThis, 'navigator', {
         value: {
           storage: {
-            estimate: jest.fn().mockRejectedValue(new Error('Permission denied')),
+            estimate: vi.fn().mockRejectedValue(new Error('Permission denied')),
           },
         },
         writable: true,

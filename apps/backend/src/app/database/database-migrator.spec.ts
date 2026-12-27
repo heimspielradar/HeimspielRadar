@@ -12,11 +12,11 @@ import {
 } from './database-migrator';
 
 class TestLogger extends Logger {
-  override log = jest.fn();
+  override log = vi.fn();
 
-  override warn = jest.fn();
+  override warn = vi.fn();
 
-  override error = jest.fn();
+  override error = vi.fn();
 }
 
 describe('database-migrator', () => {
@@ -125,7 +125,7 @@ describe('database-migrator', () => {
   describe('checkObjectExists', () => {
     it('should check information_schema.columns when a column duplicate error occurs', async () => {
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [{ exists_flag: 1 }] }),
+        execute: vi.fn().mockResolvedValue({ rows: [{ exists_flag: 1 }] }),
       };
 
       const error: DdlError = {
@@ -141,7 +141,7 @@ describe('database-migrator', () => {
 
     it('should return false if catalog check yields no rows', async () => {
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [] }),
+        execute: vi.fn().mockResolvedValue({ rows: [] }),
       };
 
       const error: DdlError = {
@@ -156,7 +156,7 @@ describe('database-migrator', () => {
 
     it('should check pg_class when a relation duplicate error occurs', async () => {
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [{ exists_flag: 1 }] }),
+        execute: vi.fn().mockResolvedValue({ rows: [{ exists_flag: 1 }] }),
       };
 
       const error: DdlError = {
@@ -171,7 +171,7 @@ describe('database-migrator', () => {
 
     it('should check pg_constraint when a constraint duplicate error occurs', async () => {
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [{ exists_flag: 1 }] }),
+        execute: vi.fn().mockResolvedValue({ rows: [{ exists_flag: 1 }] }),
       };
 
       const error: DdlError = {
@@ -188,7 +188,7 @@ describe('database-migrator', () => {
   describe('syncLegacyMigrationTable', () => {
     it('should return early if public.__drizzle_migrations does not exist', async () => {
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockImplementation((query) => {
+        execute: vi.fn().mockImplementation((query) => {
           const sqlText = JSON.stringify(query);
 
           if (sqlText.includes('to_regclass')) {
@@ -206,7 +206,7 @@ describe('database-migrator', () => {
 
     it('should sync records when public.__drizzle_migrations exists', async () => {
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockImplementation((query) => {
+        execute: vi.fn().mockImplementation((query) => {
           const sqlText = JSON.stringify(query);
 
           if (sqlText.includes('to_regclass')) {
@@ -231,7 +231,7 @@ describe('database-migrator', () => {
 
   describe('runResilientMigrations', () => {
     it('should skip migrations that are already applied', async () => {
-      const readMigrationFilesFn = jest.fn().mockReturnValue([
+      const readMigrationFilesFn = vi.fn().mockReturnValue([
         {
           folderMillis: 1000,
           hash: 'hash1',
@@ -240,7 +240,7 @@ describe('database-migrator', () => {
       ]);
 
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [{ created_at: '1000' }] }),
+        execute: vi.fn().mockResolvedValue({ rows: [{ created_at: '1000' }] }),
       };
 
       await runResilientMigrations(mockDb, 'migrations', mockLogger, { readMigrationFilesFn });
@@ -250,7 +250,7 @@ describe('database-migrator', () => {
     });
 
     it('should apply unrecorded migrations idempotently and recover from duplicate column error if object exists', async () => {
-      const readMigrationFilesFn = jest.fn().mockReturnValue([
+      const readMigrationFilesFn = vi.fn().mockReturnValue([
         {
           folderMillis: 2000,
           hash: 'hash2',
@@ -262,7 +262,7 @@ describe('database-migrator', () => {
       ]);
 
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockImplementation((query) => {
+        execute: vi.fn().mockImplementation((query) => {
           const rawSql = JSON.stringify(query);
 
           if (rawSql.includes('SELECT created_at FROM drizzle.__drizzle_migrations')) {
@@ -297,7 +297,7 @@ describe('database-migrator', () => {
     });
 
     it('should rethrow if a migration statement fails with non-duplicate error', async () => {
-      const readMigrationFilesFn = jest.fn().mockReturnValue([
+      const readMigrationFilesFn = vi.fn().mockReturnValue([
         {
           folderMillis: 3000,
           hash: 'hash3',
@@ -306,7 +306,7 @@ describe('database-migrator', () => {
       ]);
 
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockImplementation((query) => {
+        execute: vi.fn().mockImplementation((query) => {
           const rawSql = JSON.stringify(query);
 
           if (rawSql.includes('SELECT created_at FROM drizzle.__drizzle_migrations')) {
@@ -325,10 +325,10 @@ describe('database-migrator', () => {
 
   describe('applyDatabaseMigrations', () => {
     it('should complete cleanly if standard migrate succeeds', async () => {
-      const migrateFn = jest.fn().mockResolvedValue(undefined);
+      const migrateFn = vi.fn().mockResolvedValue(undefined);
 
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [] }),
+        execute: vi.fn().mockResolvedValue({ rows: [] }),
       };
 
       await applyDatabaseMigrations(mockDb, 'migrations', mockLogger, { migrateFn });
@@ -342,11 +342,11 @@ describe('database-migrator', () => {
         { code: '42701' }
       );
 
-      const migrateFn = jest.fn().mockRejectedValue(ddlErr);
-      const readMigrationFilesFn = jest.fn().mockReturnValue([]);
+      const migrateFn = vi.fn().mockRejectedValue(ddlErr);
+      const readMigrationFilesFn = vi.fn().mockReturnValue([]);
 
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [] }),
+        execute: vi.fn().mockResolvedValue({ rows: [] }),
       };
 
       await applyDatabaseMigrations(mockDb, 'migrations', mockLogger, {
@@ -364,10 +364,10 @@ describe('database-migrator', () => {
 
     it('should rethrow non-duplicate migration errors', async () => {
       const fatalErr = new Error('database connection failed');
-      const migrateFn = jest.fn().mockRejectedValue(fatalErr);
+      const migrateFn = vi.fn().mockRejectedValue(fatalErr);
 
       const mockDb: MigrationDatabase = {
-        execute: jest.fn().mockResolvedValue({ rows: [] }),
+        execute: vi.fn().mockResolvedValue({ rows: [] }),
       };
 
       await expect(

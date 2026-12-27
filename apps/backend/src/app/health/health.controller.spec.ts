@@ -5,7 +5,7 @@ import { HealthController } from './health.controller';
 import { HealthService } from './health.service';
 
 class FakeScraperService {
-  getLastSyncedAt = jest.fn<Promise<string | null>, []>().mockResolvedValue(null);
+  getLastSyncedAt = vi.fn<() => Promise<string | null>>().mockResolvedValue(null);
 }
 
 describe('HealthController and HealthService', () => {

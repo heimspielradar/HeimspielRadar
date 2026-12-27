@@ -11,20 +11,20 @@ import { MatchesController } from './matches.controller';
 import { MatchesService } from './matches.service';
 
 class FakeMatchesService {
-  findMatches = jest.fn<Promise<Match[]>, []>().mockResolvedValue([]);
-  findTeamSuggestions = jest.fn<Promise<string[]>, []>().mockResolvedValue(['FC Test']);
-  findById = jest.fn<Promise<Match | null>, []>().mockResolvedValue(null);
+  findMatches = vi.fn<() => Promise<Match[]>>().mockResolvedValue([]);
+  findTeamSuggestions = vi.fn<() => Promise<string[]>>().mockResolvedValue(['FC Test']);
+  findById = vi.fn<() => Promise<Match | null>>().mockResolvedValue(null);
 }
 
 class FakeSubmissionsService {
-  createSubmission = jest.fn().mockResolvedValue({
+  createSubmission = vi.fn().mockResolvedValue({
     id: 1,
     status: 'pending',
   });
 }
 
 class FakeHealthService {
-  check = jest.fn<Promise<HealthCheckResponse>, []>().mockResolvedValue({
+  check = vi.fn<() => Promise<HealthCheckResponse>>().mockResolvedValue({
     status: 'ok',
     timestamp: new Date().toISOString(),
     lastSyncedAt: null,

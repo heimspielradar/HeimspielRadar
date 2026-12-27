@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
   clearAllReminders,
   getLeadTimeLabel,
@@ -46,27 +47,27 @@ const testGlobal = globalThis as GlobalWithMocks;
 
 describe('reminder-storage', () => {
   let mockStorage: MockStorage;
-  let dispatchEventMock: jest.Mock;
-  let setAppBadgeMock: jest.Mock;
-  let clearAppBadgeMock: jest.Mock;
+  let dispatchEventMock: Mock;
+  let setAppBadgeMock: Mock;
+  let clearAppBadgeMock: Mock;
 
   beforeAll(() => {
     mockStorage = new MockStorage();
-    dispatchEventMock = jest.fn();
-    setAppBadgeMock = jest.fn().mockResolvedValue(undefined);
-    clearAppBadgeMock = jest.fn().mockResolvedValue(undefined);
+    dispatchEventMock = vi.fn();
+    setAppBadgeMock = vi.fn().mockResolvedValue(undefined);
+    clearAppBadgeMock = vi.fn().mockResolvedValue(undefined);
 
     testGlobal.window = {
       localStorage: mockStorage,
       dispatchEvent: dispatchEventMock,
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     };
 
-    testGlobal.navigator = {
+    vi.stubGlobal('navigator', {
       setAppBadge: setAppBadgeMock,
       clearAppBadge: clearAppBadgeMock,
-    };
+    });
 
     testGlobal.CustomEvent = class {
       constructor(public type: string) {}
@@ -75,7 +76,7 @@ describe('reminder-storage', () => {
 
   afterAll(() => {
     delete testGlobal.window;
-    delete testGlobal.navigator;
+    vi.unstubAllGlobals();
     delete testGlobal.CustomEvent;
   });
 

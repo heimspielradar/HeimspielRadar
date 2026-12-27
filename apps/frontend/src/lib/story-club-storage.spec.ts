@@ -40,7 +40,7 @@ describe('story-club-storage', () => {
     testGlobal.window = {
       localStorage: mockStorage,
     };
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   afterAll(() => {
@@ -50,7 +50,7 @@ describe('story-club-storage', () => {
   describe('getInitialStoryClub', () => {
     it('returns the stored club when STORY_CLUB_STORAGE_KEY exists in localStorage', () => {
       mockStorage.setItem(STORY_CLUB_STORAGE_KEY, 'TSG Reutlingen');
-      jest.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
+      vi.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
         ...filterStorage.DEFAULT_FILTER_STATE,
         teamQuery: 'Other Team',
       });
@@ -62,7 +62,7 @@ describe('story-club-storage', () => {
 
     it('returns empty string when STORY_CLUB_STORAGE_KEY exists as empty string (cleared by user) and ignores filter fallback', () => {
       mockStorage.setItem(STORY_CLUB_STORAGE_KEY, '');
-      jest.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
+      vi.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
         ...filterStorage.DEFAULT_FILTER_STATE,
         teamQuery: 'Fallback Team',
       });
@@ -73,7 +73,7 @@ describe('story-club-storage', () => {
     });
 
     it('falls back to loadPersistedFilters().teamQuery when STORY_CLUB_STORAGE_KEY is null', () => {
-      jest.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
+      vi.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
         ...filterStorage.DEFAULT_FILTER_STATE,
         teamQuery: 'SV 03 Tübingen',
       });
@@ -84,7 +84,7 @@ describe('story-club-storage', () => {
     });
 
     it('returns empty string when key is null and loadPersistedFilters().teamQuery is empty', () => {
-      jest.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
+      vi.spyOn(filterStorage, 'loadPersistedFilters').mockReturnValue({
         ...filterStorage.DEFAULT_FILTER_STATE,
         teamQuery: '   ',
       });
@@ -95,7 +95,7 @@ describe('story-club-storage', () => {
     });
 
     it('returns empty string if window.localStorage throws', () => {
-      jest.spyOn(mockStorage, 'getItem').mockImplementation(() => {
+      vi.spyOn(mockStorage, 'getItem').mockImplementation(() => {
         throw new Error('Access denied');
       });
 
@@ -119,7 +119,7 @@ describe('story-club-storage', () => {
     });
 
     it('handles localStorage errors gracefully without throwing', () => {
-      jest.spyOn(mockStorage, 'setItem').mockImplementation(() => {
+      vi.spyOn(mockStorage, 'setItem').mockImplementation(() => {
         throw new Error('Quota exceeded');
       });
 

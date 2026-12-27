@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
   KIOSK_QUEUE_STORAGE_KEY,
   KIOSK_QUEUE_SYNCED_EVENT,
@@ -46,13 +47,13 @@ const testGlobal = globalThis as GlobalWithMocks;
 
 describe('kiosk-submission-queue', () => {
   let mockStorage: MockStorage;
-  let dispatchEventMock: jest.Mock;
+  let dispatchEventMock: Mock;
   let windowListeners: Record<string, EventListener[]>;
   let documentListeners: Record<string, EventListener[]>;
 
   beforeEach(() => {
     mockStorage = new MockStorage();
-    dispatchEventMock = jest.fn();
+    dispatchEventMock = vi.fn();
     windowListeners = {};
     documentListeners = {};
 
@@ -61,14 +62,14 @@ describe('kiosk-submission-queue', () => {
     testGlobal.window = {
       localStorage: mockStorage,
       dispatchEvent: dispatchEventMock,
-      addEventListener: jest.fn((event: string, cb: EventListener) => {
+      addEventListener: vi.fn((event: string, cb: EventListener) => {
         if (!windowListeners[event]) {
           windowListeners[event] = [];
         }
 
         windowListeners[event].push(cb);
       }),
-      removeEventListener: jest.fn((event: string, cb: EventListener) => {
+      removeEventListener: vi.fn((event: string, cb: EventListener) => {
         if (windowListeners[event]) {
           windowListeners[event] = windowListeners[event].filter((item) => item !== cb);
         }
@@ -77,23 +78,23 @@ describe('kiosk-submission-queue', () => {
 
     testGlobal.document = {
       visibilityState: 'visible',
-      addEventListener: jest.fn((event: string, cb: EventListener) => {
+      addEventListener: vi.fn((event: string, cb: EventListener) => {
         if (!documentListeners[event]) {
           documentListeners[event] = [];
         }
 
         documentListeners[event].push(cb);
       }),
-      removeEventListener: jest.fn((event: string, cb: EventListener) => {
+      removeEventListener: vi.fn((event: string, cb: EventListener) => {
         if (documentListeners[event]) {
           documentListeners[event] = documentListeners[event].filter((item) => item !== cb);
         }
       }),
     };
 
-    testGlobal.navigator = {
+    vi.stubGlobal('navigator', {
       onLine: true,
-    };
+    });
 
     testGlobal.CustomEvent = class {
       constructor(
@@ -276,7 +277,7 @@ describe('kiosk-submission-queue', () => {
         payload: { scope: 'matchday' },
       });
 
-      const fetchMock = jest.fn();
+      const fetchMock = vi.fn();
 
       testGlobal.fetch = fetchMock;
 
@@ -288,7 +289,7 @@ describe('kiosk-submission-queue', () => {
     });
 
     it('returns empty result when queue is empty', async () => {
-      const fetchMock = jest.fn();
+      const fetchMock = vi.fn();
 
       testGlobal.fetch = fetchMock;
 
@@ -311,7 +312,7 @@ describe('kiosk-submission-queue', () => {
         payload: { kioskDescription: 'Kaffee', scope: 'matchday' },
       });
 
-      const fetchMock = jest.fn().mockResolvedValue({
+      const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
         json: async () => ({ success: true }),
@@ -347,7 +348,7 @@ describe('kiosk-submission-queue', () => {
         payload: { admissionFee: '3 €', scope: 'matchday' },
       });
 
-      const fetchMock = jest
+      const fetchMock = vi
         .fn()
         .mockResolvedValueOnce({
           ok: false,
@@ -380,7 +381,7 @@ describe('kiosk-submission-queue', () => {
         payload: { scope: 'matchday' },
       });
 
-      const fetchMock = jest.fn().mockResolvedValueOnce({
+      const fetchMock = vi.fn().mockResolvedValueOnce({
         ok: false,
         status: 500,
       });
@@ -407,7 +408,7 @@ describe('kiosk-submission-queue', () => {
         payload: { scope: 'matchday' },
       });
 
-      const fetchMock = jest.fn().mockRejectedValue(new Error('Failed to fetch'));
+      const fetchMock = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
 
       testGlobal.fetch = fetchMock;
 
@@ -425,7 +426,7 @@ describe('kiosk-submission-queue', () => {
 
   describe('initKioskAutoSync', () => {
     it('registers event listeners and triggers sync on online event', async () => {
-      const fetchMock = jest.fn().mockResolvedValue({
+      const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
         status: 200,
       });
@@ -438,7 +439,7 @@ describe('kiosk-submission-queue', () => {
         payload: { scope: 'matchday' },
       });
 
-      const onSynced = jest.fn();
+      const onSynced = vi.fn();
       const cleanup = initKioskAutoSync(onSynced);
 
       expect(windowListeners['online']).toBeDefined();

@@ -22,8 +22,8 @@ describe('AdminController', () => {
     process.env = { ...originalEnv, ENABLE_ADMIN_API: 'true' };
 
     mockScraperService = {
-      getActiveSyncRun: jest.fn().mockResolvedValue(null),
-      getRecentSyncRuns: jest.fn().mockResolvedValue([
+      getActiveSyncRun: vi.fn().mockResolvedValue(null),
+      getRecentSyncRuns: vi.fn().mockResolvedValue([
         {
           id: 1,
           syncType: 'delta',
@@ -32,13 +32,13 @@ describe('AdminController', () => {
           status: 'success',
         },
       ]),
-      getFailures: jest.fn().mockResolvedValue([]),
-      triggerAuditedSync: jest.fn().mockResolvedValue({
+      getFailures: vi.fn().mockResolvedValue([]),
+      triggerAuditedSync: vi.fn().mockResolvedValue({
         success: true,
         runId: 42,
         status: 'running',
       }),
-      retryFailed: jest.fn().mockResolvedValue({
+      retryFailed: vi.fn().mockResolvedValue({
         retriedCount: 1,
         resolvedCount: 1,
         stillFailingCount: 0,
@@ -47,18 +47,18 @@ describe('AdminController', () => {
     };
 
     mockTelegramNotifier = {
-      isConfigured: jest.fn().mockReturnValue(true),
-      sendTestMessage: jest.fn().mockResolvedValue({
+      isConfigured: vi.fn().mockReturnValue(true),
+      sendTestMessage: vi.fn().mockResolvedValue({
         success: true,
         message: 'Test message sent',
       }),
-      sendSubmissionApprovedConfirmation: jest.fn().mockResolvedValue({
+      sendSubmissionApprovedConfirmation: vi.fn().mockResolvedValue({
         ok: true,
       }),
     };
 
     mockDb = {
-      execute: jest.fn().mockResolvedValue([{ 1: 1 }]),
+      execute: vi.fn().mockResolvedValue([{ 1: 1 }]),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -254,7 +254,7 @@ describe('AdminController', () => {
         featuredUntil: new Date('2026-11-10T20:00:00Z'),
       };
 
-      mockDb.select = jest.fn().mockImplementation((selection?: any) => {
+      mockDb.select = vi.fn().mockImplementation((selection?: any) => {
         const isCount = Boolean(selection && 'count' in selection);
 
         const promise = Promise.resolve(
@@ -278,13 +278,13 @@ describe('AdminController', () => {
         return Object.assign(promise, chain);
       });
 
-      mockDb.update = jest.fn().mockImplementation(() => ({
-        set: jest.fn().mockImplementation((values: any) => {
+      mockDb.update = vi.fn().mockImplementation(() => ({
+        set: vi.fn().mockImplementation((values: any) => {
           updatedMatchValues = values;
 
           return {
-            where: jest.fn().mockImplementation(() => ({
-              returning: jest.fn().mockImplementation(async () =>
+            where: vi.fn().mockImplementation(() => ({
+              returning: vi.fn().mockImplementation(async () =>
                 mockUpdatedMatchRow
                   ? [{ ...mockUpdatedMatchRow, ...values }]
                   : []
@@ -415,7 +415,7 @@ describe('AdminController', () => {
     it('calculates top matches when TopMatchScoringService is available', async () => {
       // SAFETY: Partial test double matching TopMatchScoringService contract
       const mockScoringService = {
-        calculateTopMatches: jest.fn().mockResolvedValue({
+        calculateTopMatches: vi.fn().mockResolvedValue({
           totalMatchesEvaluated: 15,
           topMatchesCount: 3,
           topMatchCandidateIds: [1, 2, 3],
@@ -446,7 +446,7 @@ describe('AdminController', () => {
     it('exposes activeBoxscoreRuns, triggers boxscore syncs, and retries failed boxscores', async () => {
       // SAFETY: Partial test double matching BoxscoreSyncService contract
       const mockBoxscoreSyncService = {
-        getActiveBoxscoreRuns: jest.fn().mockResolvedValue([
+        getActiveBoxscoreRuns: vi.fn().mockResolvedValue([
           {
             id: 77,
             syncType: 'boxscores',
@@ -464,12 +464,12 @@ describe('AdminController', () => {
             createdAt: new Date(),
           },
         ]),
-        enqueueTrackedLeaguesBoxscoreSync: jest.fn().mockResolvedValue({
+        enqueueTrackedLeaguesBoxscoreSync: vi.fn().mockResolvedValue({
           trackedLeaguesCount: 2,
           enqueuedCount: 1,
           statuses: [{ activeRunId: 78, queueStatus: 'queued' }],
         }),
-        enqueueLeagueBoxscoreSync: jest.fn().mockResolvedValue({
+        enqueueLeagueBoxscoreSync: vi.fn().mockResolvedValue({
           leagueId: 7,
           dbbLeagueId: 52539,
           totalPlayedMatches: 10,
@@ -479,7 +479,7 @@ describe('AdminController', () => {
           activeRunId: 79,
           lastSyncedAt: null,
         }),
-        retryFailedBoxscores: jest.fn().mockResolvedValue({
+        retryFailedBoxscores: vi.fn().mockResolvedValue({
           retriedCount: 2,
           resolvedCount: 2,
           stillFailingCount: 0,

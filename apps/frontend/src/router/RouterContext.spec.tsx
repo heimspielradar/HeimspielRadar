@@ -113,7 +113,7 @@ describe('createAppRouter controller', () => {
     const mockWin = createMockWindow('/');
     const router = createAppRouter({ windowAdapter: mockWin });
 
-    const listener = jest.fn();
+    const listener = vi.fn();
     router.subscribe(listener);
 
     router.navigate('/matches/101');
@@ -133,7 +133,7 @@ describe('createAppRouter controller', () => {
     const mockWin = createMockWindow('/');
     const router = createAppRouter({ windowAdapter: mockWin });
 
-    const onCloseVenue = jest.fn();
+    const onCloseVenue = vi.fn();
 
     router.openOverlay({
       id: 'venue-sheet',
@@ -158,8 +158,8 @@ describe('createAppRouter controller', () => {
     const mockWin = createMockWindow('/');
     const router = createAppRouter({ windowAdapter: mockWin });
 
-    const onCloseVenue = jest.fn();
-    const onCloseKiosk = jest.fn();
+    const onCloseVenue = vi.fn();
+    const onCloseKiosk = vi.fn();
 
     // 1. Open venue sheet
     router.openOverlay({
@@ -196,7 +196,7 @@ describe('createAppRouter controller', () => {
     const mockWin = createMockWindow('/');
     const router = createAppRouter({ windowAdapter: mockWin });
 
-    const onCloseVenue = jest.fn();
+    const onCloseVenue = vi.fn();
 
     router.openOverlay({
       id: 'venue-sheet',
@@ -204,7 +204,7 @@ describe('createAppRouter controller', () => {
       onClose: onCloseVenue,
     });
 
-    const backSpy = jest.spyOn(mockWin.history, 'back');
+    const backSpy = vi.spyOn(mockWin.history, 'back');
     router.closeOverlay('venue-sheet');
 
     expect(backSpy).toHaveBeenCalledTimes(1);

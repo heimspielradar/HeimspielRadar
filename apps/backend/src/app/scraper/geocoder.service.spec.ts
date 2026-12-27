@@ -1,9 +1,10 @@
+import type { MockInstance } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { GeocoderService } from './geocoder.service';
 
 describe('GeocoderService', () => {
   let service: GeocoderService;
-  let fetchSpy: jest.SpyInstance;
+  let fetchSpy: MockInstance;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -17,7 +18,7 @@ describe('GeocoderService', () => {
       maxRetries: 3,
     });
 
-    fetchSpy = jest.spyOn(global, 'fetch');
+    fetchSpy = vi.spyOn(global, 'fetch');
   });
 
   afterEach(() => {

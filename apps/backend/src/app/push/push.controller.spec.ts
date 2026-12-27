@@ -1,11 +1,12 @@
+import type { Mock } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PushController } from './push.controller';
 import { PushService } from './push.service';
 
 interface MockPushService {
-  getVapidPublicKey: jest.Mock;
-  registerReminder: jest.Mock;
-  deleteReminder: jest.Mock;
+  getVapidPublicKey: Mock;
+  registerReminder: Mock;
+  deleteReminder: Mock;
 }
 
 describe('PushController', () => {
@@ -15,9 +16,9 @@ describe('PushController', () => {
 
   beforeEach(async () => {
     mockPushService = {
-      getVapidPublicKey: jest.fn().mockReturnValue({ publicKey: 'mock-public-key' }),
-      registerReminder: jest.fn().mockResolvedValue({ success: true, matchId: 10, leadTime: '2h' }),
-      deleteReminder: jest.fn().mockResolvedValue({ success: true }),
+      getVapidPublicKey: vi.fn().mockReturnValue({ publicKey: 'mock-public-key' }),
+      registerReminder: vi.fn().mockResolvedValue({ success: true, matchId: 10, leadTime: '2h' }),
+      deleteReminder: vi.fn().mockResolvedValue({ success: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

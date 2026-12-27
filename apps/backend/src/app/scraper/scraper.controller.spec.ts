@@ -5,14 +5,14 @@ import { ScraperController } from './scraper.controller';
 import { ScraperService, SyncLeagueOptions, SyncVerbandOptions } from './scraper.service';
 
 class FakeScraperService {
-  previewLeague = jest.fn().mockResolvedValue({
+  previewLeague = vi.fn().mockResolvedValue({
     league: { ligaId: 53941, liganame: 'Kreisliga A' },
     totalMatches: 20,
     sampleMatch: null,
     sampleVenue: null,
   });
 
-  syncLeague = jest.fn<Promise<SyncResult>, [number, SyncLeagueOptions | undefined]>().mockResolvedValue({
+  syncLeague = vi.fn<(ligaId: number, options?: SyncLeagueOptions) => Promise<SyncResult>>().mockResolvedValue({
     leagueId: 53941,
     leagueName: 'Kreisliga A',
     totalMatches: 20,
@@ -22,7 +22,7 @@ class FakeScraperService {
     durationMs: 50,
   });
 
-  syncVerbandLeagues = jest.fn<Promise<VerbandSyncResult>, [number, SyncVerbandOptions | undefined]>().mockResolvedValue({
+  syncVerbandLeagues = vi.fn<(verbandId: number, options?: SyncVerbandOptions) => Promise<VerbandSyncResult>>().mockResolvedValue({
     verbandId: 1,
     totalLeagues: 280,
     successfulLeagues: 280,
@@ -34,7 +34,7 @@ class FakeScraperService {
     durationMs: 4500,
   });
 
-  syncLeagueDelta = jest.fn().mockResolvedValue({
+  syncLeagueDelta = vi.fn().mockResolvedValue({
     success: true,
     leagueId: 53941,
     leagueName: 'Kreisliga A',
@@ -48,7 +48,7 @@ class FakeScraperService {
     durationMs: 40,
   });
 
-  syncVerbandDelta = jest.fn().mockResolvedValue({
+  syncVerbandDelta = vi.fn().mockResolvedValue({
     durationMs: 3000,
     successfulLeagues: 280,
     totalLeagues: 280,
@@ -56,7 +56,7 @@ class FakeScraperService {
     errors: [],
   });
 
-  getFailures = jest.fn().mockResolvedValue([
+  getFailures = vi.fn().mockResolvedValue([
     {
       id: 1,
       entityType: 'league',
@@ -71,7 +71,7 @@ class FakeScraperService {
     },
   ]);
 
-  retryFailed = jest.fn().mockResolvedValue({
+  retryFailed = vi.fn().mockResolvedValue({
     retriedCount: 1,
     resolvedCount: 1,
     stillFailingCount: 0,

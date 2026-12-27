@@ -16,13 +16,13 @@ function createMockContext(headers: Record<string, string | undefined>): Executi
 
   return {
     switchToHttp: () => httpHost,
-    getClass: jest.fn(),
-    getHandler: jest.fn(),
-    getArgs: jest.fn(),
-    getArgByIndex: jest.fn(),
-    switchToRpc: jest.fn(),
-    switchToWs: jest.fn(),
-    getType: jest.fn(),
+    getClass: vi.fn(),
+    getHandler: vi.fn(),
+    getArgs: vi.fn(),
+    getArgByIndex: vi.fn(),
+    switchToRpc: vi.fn(),
+    switchToWs: vi.fn(),
+    getType: vi.fn(),
   };
 }
 
@@ -32,7 +32,7 @@ describe('ScraperAuthGuard', () => {
 
   beforeEach(() => {
     mockConfigService = {
-      get: jest.fn((key: string) => {
+      get: vi.fn((key: string) => {
         if (key === 'SCRAPER_SECRET') {
           return 'super-secret-token';
         }
@@ -99,7 +99,7 @@ describe('ScraperAuthGuard', () => {
 
   describe('when SCRAPER_SECRET is not configured', () => {
     it('should allow request in development mode', () => {
-      mockConfigService.get = jest.fn((key: string) => {
+      mockConfigService.get = vi.fn((key: string) => {
         if (key === 'NODE_ENV') {
           return 'development';
         }
@@ -113,7 +113,7 @@ describe('ScraperAuthGuard', () => {
     });
 
     it('should throw UnauthorizedException in production mode', () => {
-      mockConfigService.get = jest.fn((key: string) => {
+      mockConfigService.get = vi.fn((key: string) => {
         if (key === 'NODE_ENV') {
           return 'production';
         }

@@ -101,7 +101,7 @@ describe('share-utils', () => {
     });
 
     it('uses navigator.share with separated text and url so URL is not duplicated', async () => {
-      const mockShare = jest.fn().mockResolvedValue(undefined);
+      const mockShare = vi.fn().mockResolvedValue(undefined);
 
       Object.defineProperty(global, 'navigator', {
         value: {
@@ -111,7 +111,7 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
+      const onSuccess = vi.fn();
       const result = await shareMatch(sampleMatch, { onSuccess });
 
       expect(result).toBe('shared');
@@ -125,7 +125,7 @@ describe('share-utils', () => {
     });
 
     it('falls back to clipboard with complete share text including url when navigator.share is absent', async () => {
-      const mockWriteText = jest.fn().mockResolvedValue(undefined);
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
 
       Object.defineProperty(global, 'navigator', {
         value: {
@@ -137,7 +137,7 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
+      const onSuccess = vi.fn();
       const result = await shareMatch(sampleMatch, { onSuccess });
 
       expect(result).toBe('copied');
@@ -149,8 +149,8 @@ describe('share-utils', () => {
     });
 
     it('falls back to clipboard with complete share text when navigator.share throws non-abort error', async () => {
-      const mockShare = jest.fn().mockRejectedValue(new Error('Share failed'));
-      const mockWriteText = jest.fn().mockResolvedValue(undefined);
+      const mockShare = vi.fn().mockRejectedValue(new Error('Share failed'));
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
 
       Object.defineProperty(global, 'navigator', {
         value: {
@@ -163,7 +163,7 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
+      const onSuccess = vi.fn();
       const result = await shareMatch(sampleMatch, { onSuccess });
 
       expect(result).toBe('copied');
@@ -177,7 +177,7 @@ describe('share-utils', () => {
 
     it('returns "failed" without error when user cancels native share sheet (AbortError)', async () => {
       const abortError = new DOMException('User canceled', 'AbortError');
-      const mockShare = jest.fn().mockRejectedValue(abortError);
+      const mockShare = vi.fn().mockRejectedValue(abortError);
 
       Object.defineProperty(global, 'navigator', {
         value: {
@@ -187,8 +187,8 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
-      const onError = jest.fn();
+      const onSuccess = vi.fn();
+      const onError = vi.fn();
       const result = await shareMatch(sampleMatch, { onSuccess, onError });
 
       expect(result).toBe('failed');
@@ -199,19 +199,19 @@ describe('share-utils', () => {
 
   describe('shareMatchStory', () => {
     beforeEach(() => {
-      jest.spyOn(storyGenerator, 'generateStoryImageBlob').mockResolvedValue(
+      vi.spyOn(storyGenerator, 'generateStoryImageBlob').mockResolvedValue(
         new Blob(['story-blob'], { type: 'image/png' })
       );
     });
 
     afterEach(() => {
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('uses navigator.share when canShare with files is supported', async () => {
-      const mockShare = jest.fn().mockResolvedValue(undefined);
-      const mockCanShare = jest.fn().mockReturnValue(true);
-      const mockWriteText = jest.fn().mockResolvedValue(undefined);
+      const mockShare = vi.fn().mockResolvedValue(undefined);
+      const mockCanShare = vi.fn().mockReturnValue(true);
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
 
       Object.defineProperty(global, 'navigator', {
         value: {
@@ -223,7 +223,7 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
+      const onSuccess = vi.fn();
       const result = await shareMatchStory(sampleMatch, { onSuccess });
 
       expect(result).toBe('shared');
@@ -234,9 +234,9 @@ describe('share-utils', () => {
     });
 
     it('triggers download fallback on desktop when canShare is false or missing', async () => {
-      const mockWriteText = jest.fn().mockResolvedValue(undefined);
-      const mockCreateObjectURL = jest.fn().mockReturnValue('blob:mock-url');
-      const mockRevokeObjectURL = jest.fn();
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
+      const mockCreateObjectURL = vi.fn().mockReturnValue('blob:mock-url');
+      const mockRevokeObjectURL = vi.fn();
 
       Object.defineProperty(global, 'window', {
         value: {
@@ -253,11 +253,11 @@ describe('share-utils', () => {
       const mockAnchor = {
         href: '',
         download: '',
-        click: jest.fn(),
+        click: vi.fn(),
       };
 
       const mockDoc = {
-        createElement: jest.fn().mockImplementation((tag: string) => {
+        createElement: vi.fn().mockImplementation((tag: string) => {
           if (tag === 'a') {
             return mockAnchor;
           }
@@ -265,8 +265,8 @@ describe('share-utils', () => {
           return {};
         }),
         body: {
-          appendChild: jest.fn(),
-          removeChild: jest.fn(),
+          appendChild: vi.fn(),
+          removeChild: vi.fn(),
         },
       };
 
@@ -284,7 +284,7 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
+      const onSuccess = vi.fn();
       const result = await shareMatchStory(sampleMatch, { onSuccess });
 
       expect(result).toBe('downloaded');
@@ -330,7 +330,7 @@ describe('share-utils', () => {
     });
 
     it('shares a generic view via navigator.share or clipboard fallback', async () => {
-      const mockWriteText = jest.fn().mockResolvedValue(undefined);
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
 
       Object.defineProperty(global, 'navigator', {
         value: {
@@ -340,7 +340,7 @@ describe('share-utils', () => {
         writable: true,
       });
 
-      const onSuccess = jest.fn();
+      const onSuccess = vi.fn();
 
       const result = await shareView(
         {

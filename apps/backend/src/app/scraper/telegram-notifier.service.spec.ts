@@ -1,8 +1,9 @@
+import type { Mock } from 'vitest';
 import { TelegramNotifierService, formatGermanDate, formatDuration } from './telegram-notifier.service';
 
-function getFetchMock(): jest.Mock {
-  // SAFETY: global.fetch is mocked as a jest.Mock in test suite
-  return global.fetch as jest.Mock;
+function getFetchMock(): Mock {
+  // SAFETY: global.fetch is mocked as a Mock in test suite
+  return global.fetch as Mock;
 }
 
 describe('TelegramNotifierService', () => {
@@ -12,15 +13,15 @@ describe('TelegramNotifierService', () => {
   let settingsMap: Map<string, string>;
 
   beforeEach(() => {
-    jest.resetModules();
+    vi.resetModules();
     process.env = { ...originalEnv };
     settingsMap = new Map();
 
     mockDb = {
-      select: jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockImplementation((condition) => ({
-            limit: jest.fn().mockImplementation(() => {
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockImplementation((condition) => ({
+            limit: vi.fn().mockImplementation(() => {
               // Extract key from queryChunks
               const paramChunk = condition?.queryChunks?.find(
                 (chunk: { encoder?: unknown; value?: string }) =>
@@ -35,9 +36,9 @@ describe('TelegramNotifierService', () => {
           })),
         }),
       }),
-      insert: jest.fn().mockReturnValue({
-        values: jest.fn().mockImplementation((val) => ({
-          onConflictDoUpdate: jest.fn().mockImplementation(({ set }) => {
+      insert: vi.fn().mockReturnValue({
+        values: vi.fn().mockImplementation((val) => ({
+          onConflictDoUpdate: vi.fn().mockImplementation(({ set }) => {
             settingsMap.set(val.key, set.value);
 
             return Promise.resolve();
@@ -46,14 +47,14 @@ describe('TelegramNotifierService', () => {
       }),
     };
 
-    // SAFETY: global.fetch is mocked as a jest.Mock in test suite
-    global.fetch = jest.fn() as any;
+    // SAFETY: global.fetch is mocked as a Mock in test suite
+    global.fetch = vi.fn() as any;
   });
 
   afterEach(() => {
     process.env = originalEnv;
     global.fetch = originalFetch;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('format helpers', () => {

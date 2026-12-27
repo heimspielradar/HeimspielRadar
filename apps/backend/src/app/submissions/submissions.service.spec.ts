@@ -49,31 +49,31 @@ describe('SubmissionsService', () => {
     };
 
     mockTelegramNotifier = {
-      sendKioskSubmissionAlert: jest.fn().mockResolvedValue({ ok: true, messageId: 99 }),
-      sendSubmissionApprovedConfirmation: jest.fn().mockResolvedValue({ ok: true }),
+      sendKioskSubmissionAlert: vi.fn().mockResolvedValue({ ok: true, messageId: 99 }),
+      sendSubmissionApprovedConfirmation: vi.fn().mockResolvedValue({ ok: true }),
     };
 
     mockDb = {
-      select: jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockReturnValue({
-            limit: jest.fn().mockImplementation(async () =>
+      select: vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockImplementation(async () =>
               mockSubmissionRow ? [mockSubmissionRow] : []
             ),
           }),
-          leftJoin: jest.fn().mockReturnThis(),
-          innerJoin: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockImplementation(async () =>
+          leftJoin: vi.fn().mockReturnThis(),
+          innerJoin: vi.fn().mockReturnThis(),
+          orderBy: vi.fn().mockImplementation(async () =>
             mockSubmissionRow ? [mockSubmissionRow] : []
           ),
         }),
       }),
-      insert: jest.fn().mockImplementation((table: any) => ({
-        values: jest.fn().mockImplementation((values: any) => {
+      insert: vi.fn().mockImplementation((table: any) => ({
+        values: vi.fn().mockImplementation((values: any) => {
           insertedRows.push({ table, values });
 
           return {
-            returning: jest.fn().mockResolvedValue([
+            returning: vi.fn().mockResolvedValue([
               {
                 id: 1,
                 ...values,
@@ -82,13 +82,13 @@ describe('SubmissionsService', () => {
           };
         }),
       })),
-      update: jest.fn().mockImplementation((table: any) => ({
-        set: jest.fn().mockImplementation((values: any) => {
+      update: vi.fn().mockImplementation((table: any) => ({
+        set: vi.fn().mockImplementation((values: any) => {
           updatedTables.push({ table, values });
 
           return {
-            where: jest.fn().mockReturnValue({
-              returning: jest.fn().mockResolvedValue([
+            where: vi.fn().mockReturnValue({
+              returning: vi.fn().mockResolvedValue([
                 {
                   ...mockSubmissionRow,
                   ...values,
@@ -98,8 +98,8 @@ describe('SubmissionsService', () => {
           };
         }),
       })),
-      delete: jest.fn().mockImplementation((table: any) => ({
-        where: jest.fn().mockImplementation(() => {
+      delete: vi.fn().mockImplementation((table: any) => ({
+        where: vi.fn().mockImplementation(() => {
           deletedRows.push({ table });
 
           return Promise.resolve();
@@ -184,12 +184,12 @@ describe('SubmissionsService', () => {
         venue: { id: 901, name: 'Arena Stuttgart', city: 'Stuttgart' },
       };
 
-      mockDb.select = jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          innerJoin: jest.fn().mockReturnThis(),
-          leftJoin: jest.fn().mockReturnValue({
-            where: jest.fn().mockReturnValue({
-              limit: jest.fn().mockResolvedValue([mockMatchRow]),
+      mockDb.select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnThis(),
+          leftJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([mockMatchRow]),
             }),
           }),
         }),
@@ -242,12 +242,12 @@ describe('SubmissionsService', () => {
     });
 
     it('throws NotFoundException when match is not found in database', async () => {
-      mockDb.select = jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          innerJoin: jest.fn().mockReturnThis(),
-          leftJoin: jest.fn().mockReturnValue({
-            where: jest.fn().mockReturnValue({
-              limit: jest.fn().mockResolvedValue([]),
+      mockDb.select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          innerJoin: vi.fn().mockReturnThis(),
+          leftJoin: vi.fn().mockReturnValue({
+            where: vi.fn().mockReturnValue({
+              limit: vi.fn().mockResolvedValue([]),
             }),
           }),
         }),
@@ -280,12 +280,12 @@ describe('SubmissionsService', () => {
         },
       ];
 
-      mockDb.select = jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          leftJoin: jest.fn().mockReturnThis(),
-          orderBy: jest.fn().mockResolvedValue(mockRelationalRows),
-          where: jest.fn().mockReturnValue({
-            orderBy: jest.fn().mockResolvedValue(mockRelationalRows),
+      mockDb.select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          leftJoin: vi.fn().mockReturnThis(),
+          orderBy: vi.fn().mockResolvedValue(mockRelationalRows),
+          where: vi.fn().mockReturnValue({
+            orderBy: vi.fn().mockResolvedValue(mockRelationalRows),
           }),
         }),
       });
@@ -321,11 +321,11 @@ describe('SubmissionsService', () => {
         venue: { id: 901, name: 'Arena Stuttgart', city: 'Stuttgart' },
       };
 
-      mockDb.select = jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          leftJoin: jest.fn().mockReturnThis(),
-          where: jest.fn().mockReturnValue({
-            limit: jest.fn().mockResolvedValue([mockRelationalRow]),
+      mockDb.select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          leftJoin: vi.fn().mockReturnThis(),
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([mockRelationalRow]),
           }),
         }),
       });
@@ -337,11 +337,11 @@ describe('SubmissionsService', () => {
     });
 
     it('throws NotFoundException when submission does not exist', async () => {
-      mockDb.select = jest.fn().mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          leftJoin: jest.fn().mockReturnThis(),
-          where: jest.fn().mockReturnValue({
-            limit: jest.fn().mockResolvedValue([]),
+      mockDb.select = vi.fn().mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          leftJoin: vi.fn().mockReturnThis(),
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([]),
           }),
         }),
       });
