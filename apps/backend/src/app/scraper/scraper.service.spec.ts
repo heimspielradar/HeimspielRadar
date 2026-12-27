@@ -22,15 +22,15 @@ import { GeocoderService } from './geocoder.service';
 import { ScraperService } from './scraper.service';
 
 class MockDbbClientService {
-  fetchSpielplan = jest.fn<Promise<DbbSpielplanResponse>, [number]>();
-  fetchMatchInfo = jest.fn<Promise<DbbMatchInfoResponse>, [number]>();
-  fetchAllWamLeagues = jest.fn();
-  fetchCompetitionActual = jest.fn<Promise<DbbCompetitionActualResponse>, [number, (number | { rangeDays?: number })?]>();
-  fetchLeagues = jest.fn();
+  fetchSpielplan = vi.fn<(ligaId: number) => Promise<DbbSpielplanResponse>>();
+  fetchMatchInfo = vi.fn<(matchId: number) => Promise<DbbMatchInfoResponse>>();
+  fetchAllWamLeagues = vi.fn();
+  fetchCompetitionActual = vi.fn<(ligaId: number, arg?: number | { rangeDays?: number }) => Promise<DbbCompetitionActualResponse>>();
+  fetchLeagues = vi.fn();
 }
 
 class MockGeocoderService {
-  geocodeAddress = jest.fn().mockResolvedValue({
+  geocodeAddress = vi.fn().mockResolvedValue({
     latitude: 48.7758,
     longitude: 9.1829,
     displayName: 'Test Halle, Stuttgart',
@@ -912,7 +912,7 @@ describe('ScraperService', () => {
         { ligaId: 1002, liganame: 'Liga 2' },
       ]);
 
-      const syncLeagueSpy = jest.spyOn(service, 'syncLeague').mockResolvedValue({
+      const syncLeagueSpy = vi.spyOn(service, 'syncLeague').mockResolvedValue({
         leagueId: 1001,
         leagueName: 'Liga 1',
         totalMatches: 10,
@@ -941,7 +941,7 @@ describe('ScraperService', () => {
         { ligaId: 1002, liganame: 'Successful Liga' },
       ]);
 
-      jest
+      vi
         .spyOn(service, 'syncLeague')
         .mockRejectedValueOnce(new Error('Network error on DBB'))
         .mockResolvedValueOnce({
@@ -968,7 +968,7 @@ describe('ScraperService', () => {
 
   describe('syncAllBawueLeagues', () => {
     it('should delegate to syncVerbandLeagues with Verband ID 1', async () => {
-      const syncVerbandSpy = jest.spyOn(service, 'syncVerbandLeagues').mockResolvedValue({
+      const syncVerbandSpy = vi.spyOn(service, 'syncVerbandLeagues').mockResolvedValue({
         verbandId: 1,
         totalLeagues: 280,
         successfulLeagues: 280,
@@ -1000,7 +1000,7 @@ describe('ScraperService', () => {
     it('should re-read lastSyncedAt from database after cache TTL expires', async () => {
       let currentValue = '2026-12-22T11:30:00.000Z';
 
-      const selectMock = jest.fn().mockImplementation(() => ({
+      const selectMock = vi.fn().mockImplementation(() => ({
         from: () => ({
           where: () => ({
             limit: () => Promise.resolve([{ key: 'last_synced_at', value: currentValue }]),
@@ -1027,7 +1027,7 @@ describe('ScraperService', () => {
       }).compile();
 
       const ttlService = ttlModule.get<ScraperService>(ScraperService);
-      const nowSpy = jest.spyOn(Date, 'now');
+      const nowSpy = vi.spyOn(Date, 'now');
 
       try {
         nowSpy.mockReturnValue(1_000_000);
@@ -1289,7 +1289,7 @@ describe('ScraperService', () => {
           },
         ];
 
-        const syncLeagueSpy = jest
+        const syncLeagueSpy = vi
           .spyOn(service, 'syncLeague')
           .mockImplementation(async (id: number) => {
             fakeDb.existingFailures = [];
@@ -1337,7 +1337,7 @@ describe('ScraperService', () => {
           },
         ];
 
-        jest.spyOn(service, 'syncLeague').mockRejectedValue(new Error('Still down'));
+        vi.spyOn(service, 'syncLeague').mockRejectedValue(new Error('Still down'));
 
         const result = await service.retryFailed();
 
@@ -1699,7 +1699,7 @@ describe('ScraperService', () => {
           { ligaId: 1002, liganame: 'Liga 2' },
         ]);
 
-        const deltaSpy = jest.spyOn(service, 'syncLeagueDelta').mockResolvedValue({
+        const deltaSpy = vi.spyOn(service, 'syncLeagueDelta').mockResolvedValue({
           success: true,
           leagueId: 1001,
           leagueName: 'Liga 1',
@@ -1729,7 +1729,7 @@ describe('ScraperService', () => {
           { ligaId: 1002, liganame: 'Passing Liga' },
         ]);
 
-        jest
+        vi
           .spyOn(service, 'syncLeagueDelta')
           .mockRejectedValueOnce(new Error('Connection reset by peer'))
           .mockResolvedValueOnce({
@@ -1909,7 +1909,7 @@ describe('ScraperService', () => {
     });
 
     it('caches getLastSyncedAt in memory after initial lookup so health checks do not repeatedly query the database', async () => {
-      const selectSpy = jest.spyOn(fakeDb, 'select');
+      const selectSpy = vi.spyOn(fakeDb, 'select');
 
       const first = await service.getLastSyncedAt();
       expect(first).toBeNull();

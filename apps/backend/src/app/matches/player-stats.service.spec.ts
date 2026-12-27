@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -96,13 +97,13 @@ interface MockSelection {
 }
 
 interface MockBoxscoreSyncService {
-  enqueueLeagueBoxscoreSync: jest.Mock;
-  getLeagueBoxscoreStatus: jest.Mock;
-  syncMatchBoxscore: jest.Mock;
+  enqueueLeagueBoxscoreSync: Mock;
+  getLeagueBoxscoreStatus: Mock;
+  syncMatchBoxscore: Mock;
 }
 
 interface MockLeagueStatsService {
-  getLeagueDashboard: jest.Mock;
+  getLeagueDashboard: Mock;
 }
 
 class FakePlayerStatsDb {
@@ -242,13 +243,13 @@ describe('PlayerStatsService', () => {
     fakeDb = new FakePlayerStatsDb();
 
     mockBoxscoreSyncService = {
-      enqueueLeagueBoxscoreSync: jest
+      enqueueLeagueBoxscoreSync: vi
         .fn()
         .mockResolvedValue(defaultBoxscoreStatus),
-      getLeagueBoxscoreStatus: jest
+      getLeagueBoxscoreStatus: vi
         .fn()
         .mockResolvedValue(defaultBoxscoreStatus),
-      syncMatchBoxscore: jest.fn().mockResolvedValue({
+      syncMatchBoxscore: vi.fn().mockResolvedValue({
         matchId: 0,
         playerRowsCount: 0,
         quarterScores: null,
@@ -256,7 +257,7 @@ describe('PlayerStatsService', () => {
     };
 
     mockLeagueStatsService = {
-      getLeagueDashboard: jest.fn(),
+      getLeagueDashboard: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

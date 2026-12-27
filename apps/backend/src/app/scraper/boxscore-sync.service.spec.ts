@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -94,12 +95,12 @@ type MockInsertValues =
   | Partial<MockFailureRecord>;
 
 interface MockDbbClient {
-  fetchMatchBoxscore: jest.Mock;
+  fetchMatchBoxscore: Mock;
 }
 
 interface MockTelegramNotifier {
-  updateLiveStatus: jest.Mock;
-  sendTestMessage: jest.Mock;
+  updateLiveStatus: Mock;
+  sendTestMessage: Mock;
 }
 
 class FakeBoxscoreDb {
@@ -506,12 +507,12 @@ describe('BoxscoreSyncService', () => {
     fakeDb = new FakeBoxscoreDb();
 
     mockDbbClient = {
-      fetchMatchBoxscore: jest.fn().mockResolvedValue(sampleBoxscoreResponse),
+      fetchMatchBoxscore: vi.fn().mockResolvedValue(sampleBoxscoreResponse),
     };
 
     mockTelegramNotifier = {
-      updateLiveStatus: jest.fn(),
-      sendTestMessage: jest.fn(),
+      updateLiveStatus: vi.fn(),
+      sendTestMessage: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

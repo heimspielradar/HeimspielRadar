@@ -6,13 +6,13 @@ describe('TeamsController', () => {
   let controller: TeamsController;
 
   const service = {
-    findTeams: jest.fn().mockResolvedValue([]),
-    findTeamSummariesByIds: jest.fn().mockResolvedValue([]),
-    getCanonicalTeamDetail: jest.fn().mockResolvedValue({}),
+    findTeams: vi.fn().mockResolvedValue([]),
+    findTeamSummariesByIds: vi.fn().mockResolvedValue([]),
+    getCanonicalTeamDetail: vi.fn().mockResolvedValue({}),
   };
 
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TeamsController],

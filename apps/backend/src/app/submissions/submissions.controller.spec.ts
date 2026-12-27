@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { UnauthorizedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type {
@@ -9,13 +10,13 @@ import { SubmissionsController } from './submissions.controller';
 import { SubmissionsService } from './submissions.service';
 
 interface MockSubmissionsService {
-  createSubmission: jest.Mock;
-  getSubmissions: jest.Mock;
-  getSubmissionById: jest.Mock;
-  approveSubmission: jest.Mock;
-  rejectSubmission: jest.Mock;
-  updateSubmission: jest.Mock;
-  deleteSubmission: jest.Mock;
+  createSubmission: Mock;
+  getSubmissions: Mock;
+  getSubmissionById: Mock;
+  approveSubmission: Mock;
+  rejectSubmission: Mock;
+  updateSubmission: Mock;
+  deleteSubmission: Mock;
 }
 
 describe('SubmissionsController', () => {
@@ -51,20 +52,20 @@ describe('SubmissionsController', () => {
     };
 
     serviceMock = {
-      createSubmission: jest.fn().mockResolvedValue(sampleSubmission),
-      getSubmissions: jest.fn().mockResolvedValue([sampleSubmission]),
-      getSubmissionById: jest.fn().mockResolvedValue(sampleSubmission),
-      approveSubmission: jest
+      createSubmission: vi.fn().mockResolvedValue(sampleSubmission),
+      getSubmissions: vi.fn().mockResolvedValue([sampleSubmission]),
+      getSubmissionById: vi.fn().mockResolvedValue(sampleSubmission),
+      approveSubmission: vi
         .fn()
         .mockResolvedValue({ ...sampleSubmission, status: 'approved' }),
-      rejectSubmission: jest
+      rejectSubmission: vi
         .fn()
         .mockResolvedValue({ ...sampleSubmission, status: 'rejected' }),
-      updateSubmission: jest.fn().mockResolvedValue({
+      updateSubmission: vi.fn().mockResolvedValue({
         ...sampleSubmission,
         submittedData: { ...sampleSubmission.submittedData, admissionFee: '3 EUR' },
       }),
-      deleteSubmission: jest.fn().mockResolvedValue({ id: 42, deleted: true }),
+      deleteSubmission: vi.fn().mockResolvedValue({ id: 42, deleted: true }),
     };
 
     const module: TestingModule = await Test.createTestingModule({

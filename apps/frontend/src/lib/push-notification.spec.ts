@@ -75,15 +75,15 @@ describe('push-notification', () => {
     testGlobal.window = {
       localStorage: mockStorage,
       atob: (str: string) => Buffer.from(str, 'base64').toString('binary'),
-      dispatchEvent: jest.fn(),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
+      dispatchEvent: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
       navigator: {
         serviceWorker: {
           ready: Promise.resolve({
             pushManager: {
-              getSubscription: jest.fn().mockResolvedValue(null),
-              subscribe: jest.fn().mockResolvedValue({
+              getSubscription: vi.fn().mockResolvedValue(null),
+              subscribe: vi.fn().mockResolvedValue({
                 endpoint: 'https://push',
                 toJSON: () => ({ endpoint: 'https://push' }),
               }),
@@ -93,11 +93,11 @@ describe('push-notification', () => {
       },
       Notification: {
         permission: 'default',
-        requestPermission: jest.fn().mockResolvedValue('granted'),
+        requestPermission: vi.fn().mockResolvedValue('granted'),
       },
     };
 
-    testGlobal.navigator = testGlobal.window.navigator;
+    vi.stubGlobal('navigator', testGlobal.window.navigator);
     testGlobal.Notification = testGlobal.window.Notification;
     testGlobal.CustomEvent = class {
       constructor(public type: string) {}
@@ -106,7 +106,7 @@ describe('push-notification', () => {
 
   beforeEach(() => {
     mockStorage.clear();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('urlBase64ToUint8Array', () => {
@@ -141,7 +141,7 @@ describe('push-notification', () => {
     });
 
     it('requests notification permission via requestPermission', async () => {
-      const mockRequest = jest.fn().mockResolvedValue('granted');
+      const mockRequest = vi.fn().mockResolvedValue('granted');
 
       testGlobal.window.Notification = {
         permission: 'default',
@@ -157,7 +157,7 @@ describe('push-notification', () => {
 
   describe('fetchVapidPublicKey', () => {
     it('fetches public key from /api/push/vapid-public-key', async () => {
-      global.fetch = jest
+      global.fetch = vi
         .fn()
         .mockResolvedValue(mockFetchResponse({ publicKey: 'mock-vapid-public-key' }));
 
@@ -168,7 +168,7 @@ describe('push-notification', () => {
     });
 
     it('returns null when endpoint returns an error or fetch fails', async () => {
-      global.fetch = jest
+      global.fetch = vi
         .fn()
         .mockResolvedValue(mockFetchResponse(null, false));
 
@@ -181,8 +181,8 @@ describe('push-notification', () => {
   describe('subscribeToPushManager', () => {
     it('subscribes using registration.pushManager', async () => {
       const mockSub = { endpoint: 'https://push.example' };
-      const mockSubscribe = jest.fn().mockResolvedValue(mockSub);
-      const mockGetSubscription = jest.fn().mockResolvedValue(null);
+      const mockSubscribe = vi.fn().mockResolvedValue(mockSub);
+      const mockGetSubscription = vi.fn().mockResolvedValue(null);
 
       testGlobal.window.navigator = {
         serviceWorker: {
@@ -194,7 +194,7 @@ describe('push-notification', () => {
           }),
         },
       };
-      testGlobal.navigator = testGlobal.window.navigator;
+      vi.stubGlobal('navigator', testGlobal.window.navigator);
       testGlobal.window.PushManager = function () {};
 
       const sub = await subscribeToPushManager('AQIDBA');
@@ -208,7 +208,7 @@ describe('push-notification', () => {
 
   describe('syncPushReminderWithBackend & deletePushReminderFromBackend', () => {
     it('POSTs subscription payload to /api/push/reminders', async () => {
-      global.fetch = jest.fn().mockResolvedValue(mockFetchResponse({ success: true }));
+      global.fetch = vi.fn().mockResolvedValue(mockFetchResponse({ success: true }));
 
       const sub = mockPushSubscription('https://push');
       const success = await syncPushReminderWithBackend(10, '2h', sub);
@@ -223,7 +223,7 @@ describe('push-notification', () => {
     });
 
     it('DELETEs reminder from /api/push/reminders/:matchId', async () => {
-      global.fetch = jest.fn().mockResolvedValue(mockFetchResponse({ success: true }));
+      global.fetch = vi.fn().mockResolvedValue(mockFetchResponse({ success: true }));
 
       const success = await deletePushReminderFromBackend(10, 'https://push-ep');
 
@@ -285,7 +285,7 @@ describe('push-notification', () => {
 
       testGlobal.window.Notification.permission = 'granted';
 
-      global.fetch = jest.fn().mockImplementation((url: string) => {
+      global.fetch = vi.fn().mockImplementation((url: string) => {
         if (url === '/api/push/vapid-public-key') {
           return Promise.resolve(mockFetchResponse({ publicKey: 'mock-key' }));
         }
@@ -307,7 +307,7 @@ describe('push-notification', () => {
 
   describe('unsubscribeWebPushReminder', () => {
     it('removes local storage reminder and calls backend DELETE', async () => {
-      global.fetch = jest.fn().mockResolvedValue(mockFetchResponse({ success: true }));
+      global.fetch = vi.fn().mockResolvedValue(mockFetchResponse({ success: true }));
 
       await unsubscribeWebPushReminder(99);
 

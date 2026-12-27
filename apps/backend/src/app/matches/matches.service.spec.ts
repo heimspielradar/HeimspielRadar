@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { SQL } from 'drizzle-orm';
 import { PgDialect, PgTable } from 'drizzle-orm/pg-core';
@@ -75,7 +76,7 @@ class InMemoryMatchesDatabase {
   mockLeagueRows: MockLeagueRow[] = [];
   mockTeamRows: MockTeamRow[] = [];
   capturedWhereConditions: Array<SQL | undefined> = [];
-  findFirstMatch: jest.Mock = jest.fn();
+  findFirstMatch: Mock = vi.fn();
   insertedSubmissions: any[] = [];
   updatedMatches: any[] = [];
 
@@ -383,7 +384,7 @@ describe('MatchesService', () => {
     });
 
     it('supports filtering by leagueIds, genders, ageClasses, and skillLevels via controller and service', async () => {
-      const findMatchesSpy = jest.spyOn(service, 'findMatches');
+      const findMatchesSpy = vi.spyOn(service, 'findMatches');
 
       const results = await matchesController.getMatches(
         '2026-10-25',
@@ -416,7 +417,7 @@ describe('MatchesService', () => {
     });
 
     it('supports filtering by dateFrom and dateTo range via controller and service', async () => {
-      const findMatchesSpy = jest.spyOn(service, 'findMatches');
+      const findMatchesSpy = vi.spyOn(service, 'findMatches');
 
       const results = await matchesController.getMatches(
         undefined,
@@ -454,7 +455,7 @@ describe('MatchesService', () => {
     it('applies 2-hour Europe/Berlin cutoff when onlyUpcoming is true', async () => {
       // 2026-10-18 14:00:00 Europe/Berlin (CEST = UTC+2 -> 12:00:00Z)
       // 2 hours earlier in Berlin is 2026-10-18 12:00
-      const dateNowSpy = jest
+      const dateNowSpy = vi
         .spyOn(Date, 'now')
         .mockReturnValue(new Date('2026-10-18T12:00:00Z').getTime());
 

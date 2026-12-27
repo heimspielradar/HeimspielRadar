@@ -82,12 +82,12 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
       let openedMatch: Match | null = null;
 
       const mockContext: MatchDialogContextValue = {
-        openKioskModal: jest.fn(),
+        openKioskModal: vi.fn(),
         openTopMatchModal: (m) => {
           openedMatch = m;
         },
-        openReminderModal: jest.fn(),
-        showToast: jest.fn(),
+        openReminderModal: vi.fn(),
+        showToast: vi.fn(),
         isAnyDialogOpen: false,
         registerKioskSuccessListener: () => () => {},
       };
@@ -191,7 +191,7 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
     });
 
     it('useOnKioskSubmissionSuccess safely no-ops outside MatchDialogProvider', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
 
       function TestConsumer() {
         useOnKioskSubmissionSuccess(callback);
@@ -221,10 +221,10 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
       let registeredCount = 0;
 
       const mockContext: MatchDialogContextValue = {
-        openKioskModal: jest.fn(),
-        openTopMatchModal: jest.fn(),
-        openReminderModal: jest.fn(),
-        showToast: jest.fn(),
+        openKioskModal: vi.fn(),
+        openTopMatchModal: vi.fn(),
+        openReminderModal: vi.fn(),
+        showToast: vi.fn(),
         isAnyDialogOpen: false,
         registerKioskSuccessListener: (cb) => {
           registeredCount++;
@@ -480,7 +480,7 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
           match={finishedMatch}
           stats={sampleFinishedStats}
           isLoading={false}
-          onSelectPlayer={jest.fn()}
+          onSelectPlayer={vi.fn()}
         />,
       );
 
@@ -511,7 +511,7 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
           match={finishedMatch}
           stats={emptyStats}
           isLoading={false}
-          onSelectPlayer={jest.fn()}
+          onSelectPlayer={vi.fn()}
         />,
       );
 
@@ -524,7 +524,7 @@ describe('MatchTile and TopMatchBadge Canonical Components', () => {
           match={sampleMatch}
           stats={sampleUpcomingStats}
           isLoading={false}
-          onNavigate={jest.fn()}
+          onNavigate={vi.fn()}
         />,
       );
 

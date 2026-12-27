@@ -49,10 +49,10 @@ describe('AdminService', () => {
     });
 
     it('throws NotFoundException if match to update does not exist', async () => {
-      mockDb.update = jest.fn().mockReturnValue({
-        set: jest.fn().mockReturnValue({
-          where: jest.fn().mockReturnValue({
-            returning: jest.fn().mockResolvedValue([]),
+      mockDb.update = vi.fn().mockReturnValue({
+        set: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            returning: vi.fn().mockResolvedValue([]),
           }),
         }),
       });
@@ -66,7 +66,7 @@ describe('AdminService', () => {
   describe('toggleMatchFeature', () => {
     it('delegates to featureMatch', async () => {
       // SAFETY: Partial mock of Match object for testing delegation
-      const spy = jest
+      const spy = vi
         .spyOn(service, 'featureMatch')
         .mockResolvedValue({ id: 1 } as any);
 

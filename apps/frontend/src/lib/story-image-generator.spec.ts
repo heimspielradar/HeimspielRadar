@@ -142,15 +142,15 @@ describe('story-image-generator', () => {
     });
 
     it('resolves auto based on seasonal date', () => {
-      jest.useFakeTimers();
-      jest.setSystemTime(new Date(2026, 9, 30));
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 9, 30));
       expect(resolveStoryTheme('auto')).toBe('halloween');
       expect(resolveStoryTheme(undefined)).toBe('halloween');
 
-      jest.setSystemTime(new Date(2026, 2, 15));
+      vi.setSystemTime(new Date(2026, 2, 15));
       expect(resolveStoryTheme('auto')).toBe('classic');
       expect(resolveStoryTheme(undefined)).toBe('classic');
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
   });
 
@@ -158,38 +158,38 @@ describe('story-image-generator', () => {
     it('creates an offscreen canvas and converts to Blob', async () => {
       const mockBlob = new Blob(['fake-image'], { type: 'image/png' });
 
-      const mockToBlob = jest.fn((callback: (blob: Blob | null) => void) => {
+      const mockToBlob = vi.fn((callback: (blob: Blob | null) => void) => {
         callback(mockBlob);
       });
 
       const fakeCanvas = {
         width: 0,
         height: 0,
-        getContext: jest.fn().mockReturnValue({
-          createLinearGradient: () => ({ addColorStop: jest.fn() }),
-          createRadialGradient: () => ({ addColorStop: jest.fn() }),
-          fillRect: jest.fn(),
-          beginPath: jest.fn(),
-          moveTo: jest.fn(),
-          lineTo: jest.fn(),
-          quadraticCurveTo: jest.fn(),
-          arc: jest.fn(),
-          closePath: jest.fn(),
-          fill: jest.fn(),
-          stroke: jest.fn(),
-          save: jest.fn(),
-          restore: jest.fn(),
-          setLineDash: jest.fn(),
-          translate: jest.fn(),
-          scale: jest.fn(),
-          fillText: jest.fn(),
+        getContext: vi.fn().mockReturnValue({
+          createLinearGradient: () => ({ addColorStop: vi.fn() }),
+          createRadialGradient: () => ({ addColorStop: vi.fn() }),
+          fillRect: vi.fn(),
+          beginPath: vi.fn(),
+          moveTo: vi.fn(),
+          lineTo: vi.fn(),
+          quadraticCurveTo: vi.fn(),
+          arc: vi.fn(),
+          closePath: vi.fn(),
+          fill: vi.fn(),
+          stroke: vi.fn(),
+          save: vi.fn(),
+          restore: vi.fn(),
+          setLineDash: vi.fn(),
+          translate: vi.fn(),
+          scale: vi.fn(),
+          fillText: vi.fn(),
           measureText: (text: string) => ({ width: text.length * 10 }),
         }),
         toBlob: mockToBlob,
       };
 
       const fakeDoc = {
-        createElement: jest.fn().mockImplementation((tag: string) => {
+        createElement: vi.fn().mockImplementation((tag: string) => {
           if (tag === 'canvas') {
             return fakeCanvas;
           }
@@ -217,32 +217,32 @@ describe('story-image-generator', () => {
     it('generates final score story with parsed match result and winner highlighting', async () => {
       const mockBlob = new Blob(['fake-image-result'], { type: 'image/png' });
 
-      const mockToBlob = jest.fn((callback: (blob: Blob | null) => void) => {
+      const mockToBlob = vi.fn((callback: (blob: Blob | null) => void) => {
         callback(mockBlob);
       });
 
-      const fillTextSpy = jest.fn();
+      const fillTextSpy = vi.fn();
 
       const fakeCanvas = {
         width: 0,
         height: 0,
-        getContext: jest.fn().mockReturnValue({
-          createLinearGradient: () => ({ addColorStop: jest.fn() }),
-          createRadialGradient: () => ({ addColorStop: jest.fn() }),
-          fillRect: jest.fn(),
-          beginPath: jest.fn(),
-          moveTo: jest.fn(),
-          lineTo: jest.fn(),
-          quadraticCurveTo: jest.fn(),
-          arc: jest.fn(),
-          closePath: jest.fn(),
-          fill: jest.fn(),
-          stroke: jest.fn(),
-          save: jest.fn(),
-          restore: jest.fn(),
-          setLineDash: jest.fn(),
-          translate: jest.fn(),
-          scale: jest.fn(),
+        getContext: vi.fn().mockReturnValue({
+          createLinearGradient: () => ({ addColorStop: vi.fn() }),
+          createRadialGradient: () => ({ addColorStop: vi.fn() }),
+          fillRect: vi.fn(),
+          beginPath: vi.fn(),
+          moveTo: vi.fn(),
+          lineTo: vi.fn(),
+          quadraticCurveTo: vi.fn(),
+          arc: vi.fn(),
+          closePath: vi.fn(),
+          fill: vi.fn(),
+          stroke: vi.fn(),
+          save: vi.fn(),
+          restore: vi.fn(),
+          setLineDash: vi.fn(),
+          translate: vi.fn(),
+          scale: vi.fn(),
           fillText: fillTextSpy,
           measureText: (text: string) => ({ width: text.length * 10 }),
         }),
@@ -250,7 +250,7 @@ describe('story-image-generator', () => {
       };
 
       const fakeDoc = {
-        createElement: jest.fn().mockImplementation((tag: string) => {
+        createElement: vi.fn().mockImplementation((tag: string) => {
           if (tag === 'canvas') {
             return fakeCanvas;
           }

@@ -1,3 +1,4 @@
+import type { MockInstance } from 'vitest';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   DbbClientService,
@@ -33,7 +34,7 @@ describe('DbbClientService', () => {
         { ligaId: 103, liganame: 'Landesliga 1' },
       ];
 
-      const fetchWamSpy = jest
+      const fetchWamSpy = vi
         .spyOn(service, 'fetchWamLeagues')
         .mockImplementation(async (_verbandId: number, startAtIndex: number): Promise<DbbWamLigaResponse> => {
           if (startAtIndex === 0) {
@@ -69,7 +70,7 @@ describe('DbbClientService', () => {
     });
 
     it('should stop immediately if a page returns empty ligen', async () => {
-      jest
+      vi
         .spyOn(service, 'fetchWamLeagues')
         .mockImplementation(async (): Promise<DbbWamLigaResponse> => ({
           data: {
@@ -87,7 +88,7 @@ describe('DbbClientService', () => {
   });
 
   describe('fetchCompetitionActual', () => {
-    let fetchSpy: jest.SpyInstance;
+    let fetchSpy: MockInstance;
 
     const mockActualResponse: DbbCompetitionActualResponse = {
       status: '0',
@@ -144,7 +145,7 @@ describe('DbbClientService', () => {
     };
 
     beforeEach(() => {
-      fetchSpy = jest.spyOn(global, 'fetch');
+      fetchSpy = vi.spyOn(global, 'fetch');
     });
 
     afterEach(() => {
@@ -208,10 +209,10 @@ describe('DbbClientService', () => {
   });
 
   describe('fetchTeamStatistic', () => {
-    let fetchSpy: jest.SpyInstance;
+    let fetchSpy: MockInstance;
 
     beforeEach(() => {
-      fetchSpy = jest.spyOn(global, 'fetch');
+      fetchSpy = vi.spyOn(global, 'fetch');
     });
 
     afterEach(() => {
@@ -269,10 +270,10 @@ describe('DbbClientService', () => {
   });
 
   describe('fetchMatchBoxscore', () => {
-    let fetchSpy: jest.SpyInstance;
+    let fetchSpy: MockInstance;
 
     beforeEach(() => {
-      fetchSpy = jest.spyOn(global, 'fetch');
+      fetchSpy = vi.spyOn(global, 'fetch');
     });
 
     afterEach(() => {

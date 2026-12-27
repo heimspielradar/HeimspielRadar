@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -11,19 +12,19 @@ import {
 import * as webPushUtil from './web-push.util';
 
 interface MockDatabase {
-  select: jest.Mock;
-  insert: jest.Mock;
-  update: jest.Mock;
-  delete: jest.Mock;
+  select: Mock;
+  insert: Mock;
+  update: Mock;
+  delete: Mock;
   query: {
     matches: {
-      findFirst: jest.Mock;
+      findFirst: Mock;
     };
   };
 }
 
 interface MockConfigService {
-  get: jest.Mock;
+  get: Mock;
 }
 
 describe('PushService', () => {
@@ -35,19 +36,19 @@ describe('PushService', () => {
 
   beforeEach(async () => {
     mockDb = {
-      select: jest.fn(),
-      insert: jest.fn(),
-      update: jest.fn(),
-      delete: jest.fn(),
+      select: vi.fn(),
+      insert: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
       query: {
         matches: {
-          findFirst: jest.fn(),
+          findFirst: vi.fn(),
         },
       },
     };
 
     mockConfig = {
-      get: jest.fn(),
+      get: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -68,7 +69,7 @@ describe('PushService', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('initVapidKeys (3-tier fallback)', () => {
@@ -101,8 +102,8 @@ describe('PushService', () => {
       mockConfig.get.mockReturnValue(null);
 
       mockDb.select.mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockResolvedValue([
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([
             { key: 'vapid_public_key', value: 'db-public-key' },
             { key: 'vapid_private_key', value: 'db-private-key' },
           ]),
@@ -120,15 +121,15 @@ describe('PushService', () => {
       mockConfig.get.mockReturnValue(null);
 
       mockDb.select.mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockResolvedValue([]),
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([]),
         }),
       });
 
-      const onConflictMock = jest.fn().mockResolvedValue({});
+      const onConflictMock = vi.fn().mockResolvedValue({});
 
       mockDb.insert.mockReturnValue({
-        values: jest.fn().mockReturnValue({
+        values: vi.fn().mockReturnValue({
           onConflictDoUpdate: onConflictMock,
         }),
       });
@@ -227,10 +228,10 @@ describe('PushService', () => {
         venueId: 101,
       });
 
-      const onConflictMock = jest.fn().mockResolvedValue({});
+      const onConflictMock = vi.fn().mockResolvedValue({});
 
       mockDb.insert.mockReturnValue({
-        values: jest.fn().mockReturnValue({
+        values: vi.fn().mockReturnValue({
           onConflictDoUpdate: onConflictMock,
         }),
       });
@@ -256,7 +257,7 @@ describe('PushService', () => {
 
   describe('deleteReminder', () => {
     it('deletes reminder by matchId and endpoint', async () => {
-      const whereMock = jest.fn().mockResolvedValue({});
+      const whereMock = vi.fn().mockResolvedValue({});
 
       mockDb.delete.mockReturnValue({
         where: whereMock,
@@ -364,8 +365,8 @@ describe('PushService', () => {
 
     it('prunes expired 404/410 subscriptions automatically', async () => {
       mockDb.select.mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockResolvedValue([
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([
             {
               id: 1,
               endpoint: 'https://push.expired',
@@ -388,13 +389,13 @@ describe('PushService', () => {
         venue: { name: 'Max-Schmeling-Halle' },
       });
 
-      jest.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
+      vi.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
         success: false,
         statusCode: 410,
         expired: true,
       });
 
-      const deleteWhere = jest.fn().mockResolvedValue({});
+      const deleteWhere = vi.fn().mockResolvedValue({});
 
       mockDb.delete.mockReturnValue({ where: deleteWhere });
 
@@ -407,8 +408,8 @@ describe('PushService', () => {
 
     it('sends notification and sets reminderSentAt on success', async () => {
       mockDb.select.mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockResolvedValue([
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([
             {
               id: 5,
               endpoint: 'https://push.active',
@@ -431,16 +432,16 @@ describe('PushService', () => {
         venue: { name: 'Sporthalle Neukölln' },
       });
 
-      const sendSpy = jest.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
+      const sendSpy = vi.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
         success: true,
         statusCode: 201,
         expired: false,
       });
 
-      const updateWhere = jest.fn().mockResolvedValue({});
+      const updateWhere = vi.fn().mockResolvedValue({});
 
       mockDb.update.mockReturnValue({
-        set: jest.fn().mockReturnValue({
+        set: vi.fn().mockReturnValue({
           where: updateWhere,
         }),
       });
@@ -479,8 +480,8 @@ describe('PushService', () => {
 
     it('sends reschedule push and resets reminderSentAt if match is moved to the future', async () => {
       mockDb.select.mockReturnValue({
-        from: jest.fn().mockReturnValue({
-          where: jest.fn().mockResolvedValue([
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockResolvedValue([
             {
               id: 99,
               endpoint: 'https://push.reschedule',
@@ -504,14 +505,14 @@ describe('PushService', () => {
         venue: { name: 'Neue Halle' },
       });
 
-      const sendSpy = jest.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
+      const sendSpy = vi.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
         success: true,
         statusCode: 200,
         expired: false,
       });
 
-      const setMock = jest.fn().mockReturnValue({
-        where: jest.fn().mockResolvedValue({}),
+      const setMock = vi.fn().mockReturnValue({
+        where: vi.fn().mockResolvedValue({}),
       });
 
       mockDb.update.mockReturnValue({ set: setMock });
@@ -586,8 +587,8 @@ describe('PushService', () => {
         if (selectCall === 1) {
           // active manual pushReminders
           return {
-            from: jest.fn().mockReturnValue({
-              where: jest.fn().mockResolvedValue([]),
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([]),
             }),
           };
         }
@@ -595,8 +596,8 @@ describe('PushService', () => {
         if (selectCall === 2) {
           // teamPushSubscriptions
           return {
-            from: jest.fn().mockReturnValue({
-              where: jest.fn().mockResolvedValue([
+            from: vi.fn().mockReturnValue({
+              where: vi.fn().mockResolvedValue([
                 {
                   id: 1,
                   endpoint: 'https://push.team-sub',
@@ -614,8 +615,8 @@ describe('PushService', () => {
 
         // existingResultDeliveries
         return {
-          from: jest.fn().mockReturnValue({
-            where: jest.fn().mockResolvedValue([]),
+          from: vi.fn().mockReturnValue({
+            where: vi.fn().mockResolvedValue([]),
           }),
         };
       });
@@ -631,10 +632,10 @@ describe('PushService', () => {
         venue: { name: 'Schönbuchhalle' },
       });
 
-      const deleteWhere = jest.fn().mockResolvedValue({});
+      const deleteWhere = vi.fn().mockResolvedValue({});
       mockDb.delete.mockReturnValue({ where: deleteWhere });
 
-      const sendSpy = jest.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
+      const sendSpy = vi.spyOn(webPushUtil, 'sendWebPushNotification').mockResolvedValue({
         success: true,
         statusCode: 201,
         expired: false,

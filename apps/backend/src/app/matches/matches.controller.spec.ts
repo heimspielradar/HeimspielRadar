@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Match, MatchStatsResponse } from '@sundayleague/shared-types';
@@ -7,8 +8,8 @@ import { PlayerStatsService } from './player-stats.service';
 
 describe('MatchesController', () => {
   let controller: MatchesController;
-  let findByIdMock: jest.Mock;
-  let getMatchStatsMock: jest.Mock;
+  let findByIdMock: Mock;
+  let getMatchStatsMock: Mock;
 
   const mockMatch: Match = {
     id: 12345,
@@ -38,13 +39,13 @@ describe('MatchesController', () => {
   };
 
   beforeEach(async () => {
-    findByIdMock = jest.fn();
-    getMatchStatsMock = jest.fn();
+    findByIdMock = vi.fn();
+    getMatchStatsMock = vi.fn();
 
     const matchesService = {
-      findMatches: jest.fn().mockResolvedValue([mockMatch]),
+      findMatches: vi.fn().mockResolvedValue([mockMatch]),
       findById: findByIdMock,
-      findTeamSuggestions: jest.fn().mockResolvedValue([]),
+      findTeamSuggestions: vi.fn().mockResolvedValue([]),
     };
 
     const playerStatsService = {
@@ -119,9 +120,9 @@ describe('MatchesController', () => {
           {
             provide: MatchesService,
             useValue: {
-              findMatches: jest.fn(),
-              findById: jest.fn(),
-              findTeamSuggestions: jest.fn(),
+              findMatches: vi.fn(),
+              findById: vi.fn(),
+              findTeamSuggestions: vi.fn(),
             },
           },
         ],

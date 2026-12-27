@@ -66,7 +66,7 @@ interface LeagueQueryState {
 }
 
 class MockDbbClientService {
-  fetchTeamStatistic = jest.fn<Promise<DbbTeamStatisticResponse>, [number]>();
+  fetchTeamStatistic = vi.fn<(teamId: number) => Promise<DbbTeamStatisticResponse>>();
 }
 
 function collectSqlStrings(
@@ -935,7 +935,7 @@ describe('LeagueStatsService teams', () => {
       db.queue = [[{ id: 1, leagueId: 7 }]];
 
       // SAFETY: only getTeamDetail call arguments are asserted in this test
-      const spy = jest
+      const spy = vi
         .spyOn(service, 'getTeamDetail')
         .mockResolvedValue({} as never);
 
@@ -956,7 +956,7 @@ describe('LeagueStatsService teams', () => {
       ];
 
       // SAFETY: only getTeamDetail call arguments are asserted in this test
-      const spy = jest
+      const spy = vi
         .spyOn(service, 'getTeamDetail')
         .mockResolvedValue({} as never);
 
@@ -967,7 +967,7 @@ describe('LeagueStatsService teams', () => {
 
     it('falls back to teams.leagueId when team has no matches, else 404', async () => {
       // SAFETY: only getTeamDetail call arguments are asserted in this test
-      const spy = jest
+      const spy = vi
         .spyOn(service, 'getTeamDetail')
         .mockResolvedValue({} as never);
 

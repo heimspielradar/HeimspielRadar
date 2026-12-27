@@ -275,7 +275,7 @@ describe('TopMatchScoringService', () => {
       let selectCallCount = 0;
 
       const mockDb: any = {
-        select: jest.fn().mockImplementation(() => {
+        select: vi.fn().mockImplementation(() => {
           selectCallCount++;
           const currentCall = selectCallCount;
 
@@ -368,9 +368,9 @@ describe('TopMatchScoringService', () => {
 
           return Object.assign(promise, chain);
         }),
-        update: jest.fn().mockImplementation(() => ({
-          set: jest.fn().mockImplementation((vals) => ({
-            where: jest.fn().mockImplementation((_condition) => {
+        update: vi.fn().mockImplementation(() => ({
+          set: vi.fn().mockImplementation((vals) => ({
+            where: vi.fn().mockImplementation((_condition) => {
               updatedMatches.push(vals);
 
               return Promise.resolve([vals]);
@@ -391,7 +391,7 @@ describe('TopMatchScoringService', () => {
       let selectCallCount = 0;
 
       const mockDb: any = {
-        select: jest.fn().mockImplementation(() => {
+        select: vi.fn().mockImplementation(() => {
           selectCallCount++;
           const currentCall = selectCallCount;
 
@@ -450,9 +450,9 @@ describe('TopMatchScoringService', () => {
 
           return Object.assign(promise, chain);
         }),
-        update: jest.fn().mockImplementation(() => ({
-          set: jest.fn().mockImplementation((vals) => ({
-            where: jest.fn().mockImplementation((_condition) => {
+        update: vi.fn().mockImplementation(() => ({
+          set: vi.fn().mockImplementation((vals) => ({
+            where: vi.fn().mockImplementation((_condition) => {
               updatedMatches.push(vals);
 
               return Promise.resolve([vals]);

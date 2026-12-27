@@ -8,7 +8,7 @@ describe('useServerHealth hook', () => {
 
   afterEach(() => {
     global.fetch = originalFetch;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('initializes with default non-ready state during initial render', () => {
@@ -51,7 +51,7 @@ describe('useServerHealth hook', () => {
       json: async () => mockHealth,
     } as Response;
 
-    global.fetch = jest.fn().mockResolvedValue(mockResponse);
+    global.fetch = vi.fn().mockResolvedValue(mockResponse);
 
     function TestComponent() {
       captured.push(useServerHealth());

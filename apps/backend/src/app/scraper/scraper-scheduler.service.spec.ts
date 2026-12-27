@@ -192,7 +192,7 @@ describe('ScraperSchedulerService', () => {
       delete process.env['DISABLE_CRON'];
 
       const mockBoxscoreSyncService = {
-        enqueueTrackedLeaguesBoxscoreSync: jest
+        enqueueTrackedLeaguesBoxscoreSync: vi
           .fn()
           .mockRejectedValueOnce(new Error('boxscore queue warning')),
       };
@@ -263,7 +263,7 @@ describe('ScraperSchedulerService', () => {
       delete process.env['DISABLE_CRON'];
 
       const mockBoxscoreSyncService = {
-        enqueueTrackedLeaguesBoxscoreSync: jest
+        enqueueTrackedLeaguesBoxscoreSync: vi
           .fn()
           .mockRejectedValueOnce(new Error('boxscore queue warning')),
       };
