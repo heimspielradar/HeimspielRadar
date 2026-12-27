@@ -141,16 +141,21 @@ export {
  * Formats the last synchronized timestamp into human-readable German text.
  * Falls back to "Stand: Aktuelle Saison 2026/27" if timestamp is missing or invalid.
  */
-export function formatLastSyncedAt(timestamp?: string | null): string {
+export function formatLastSyncedAt(
+  timestamp?: string | null,
+  options?: { includePrefix?: boolean },
+): string {
+  const prefix = options?.includePrefix === false ? '' : 'Stand: ';
+
   if (!timestamp) {
-    return 'Stand: Aktuelle Saison 2026/27';
+    return `${prefix}Aktuelle Saison 2026/27`;
   }
 
   try {
     const date = new Date(timestamp);
 
     if (Number.isNaN(date.getTime())) {
-      return 'Stand: Aktuelle Saison 2026/27';
+      return `${prefix}Aktuelle Saison 2026/27`;
     }
 
     const now = new Date();
@@ -174,11 +179,11 @@ export function formatLastSyncedAt(timestamp?: string | null): string {
     }).format(date);
 
     if (isToday) {
-      return `Stand: Heute, ${timeFormatted} Uhr`;
+      return `${prefix}Heute, ${timeFormatted} Uhr`;
     }
 
     if (isYesterday) {
-      return `Stand: Gestern, ${timeFormatted} Uhr`;
+      return `${prefix}Gestern, ${timeFormatted} Uhr`;
     }
 
     const dateFormatted = new Intl.DateTimeFormat('de-DE', {
@@ -187,8 +192,34 @@ export function formatLastSyncedAt(timestamp?: string | null): string {
       year: 'numeric',
     }).format(date);
 
-    return `Stand: ${dateFormatted}, ${timeFormatted} Uhr`;
+    return `${prefix}${dateFormatted}, ${timeFormatted} Uhr`;
   } catch {
-    return 'Stand: Aktuelle Saison 2026/27';
+    return `${prefix}Aktuelle Saison 2026/27`;
+  }
+}
+
+/**
+ * Formats a build ISO timestamp into a compact German date (DD.MM.YYYY).
+ */
+export function formatBuildDate(timestamp?: string | null): string | null {
+  if (!timestamp) {
+    return null;
+  }
+
+  try {
+    const date = new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) {
+      return null;
+    }
+
+    return new Intl.DateTimeFormat('de-DE', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      timeZone: 'Europe/Berlin',
+    }).format(date);
+  } catch {
+    return null;
   }
 }

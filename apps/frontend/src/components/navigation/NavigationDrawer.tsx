@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Button } from '@/components/ui/button';
-import { formatLastSyncedAt } from '@/lib/date-utils';
+import { formatBuildDate, formatLastSyncedAt } from '@/lib/date-utils';
 import { getDonationUrl } from '@/lib/donation';
 
 const DONATION_URL = getDonationUrl();
@@ -66,8 +66,12 @@ export function NavigationDrawer({
 
   const isAdminEnabled = import.meta.env.VITE_ENABLE_ADMIN_UI === 'true';
 
-  const frontendVersion =
-    typeof __FRONTEND_VERSION__ !== 'undefined' ? __FRONTEND_VERSION__ : '0.1.0';
+  const gitCommitSha =
+    typeof __GIT_COMMIT_SHA__ !== 'undefined' ? __GIT_COMMIT_SHA__ : 'dev';
+
+  const buildDate = formatBuildDate(
+    typeof __BUILD_TIMESTAMP__ !== 'undefined' ? __BUILD_TIMESTAMP__ : null,
+  );
 
   const handleItemClick = (path: string, targetViewMode?: 'map' | 'list') => {
     onNavigate(path, targetViewMode ? { viewMode: targetViewMode } : undefined);
@@ -487,16 +491,16 @@ export function NavigationDrawer({
             <div className="flex items-center justify-between font-mono text-[11px]">
               <span className="flex items-center gap-1.5">
                 <Clock className="h-3 w-3 text-primary" />
-                DBB-Sync:
+                DBB-Sync
               </span>
-              <span>{formatLastSyncedAt(lastSyncedAt)}</span>
+              <span>{formatLastSyncedAt(lastSyncedAt, { includePrefix: false })}</span>
             </div>
           )}
 
           <div className="flex items-center justify-between text-[11px] pt-1">
             <span className="text-foreground/80 font-medium">HeimspielRadar</span>
             <span className="text-muted-foreground font-mono">
-              v{frontendVersion} • Open Source
+              {buildDate ? `${gitCommitSha} • ${buildDate}` : gitCommitSha}
             </span>
           </div>
         </div>

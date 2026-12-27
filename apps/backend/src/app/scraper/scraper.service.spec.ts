@@ -997,6 +997,58 @@ describe('ScraperService', () => {
       expect(result).toBe('2026-10-18T10:00:00.000Z');
     });
 
+    it('should re-read lastSyncedAt from database after cache TTL expires', async () => {
+      let currentValue = '2026-12-22T11:30:00.000Z';
+
+      const selectMock = jest.fn().mockImplementation(() => ({
+        from: () => ({
+          where: () => ({
+            limit: () => Promise.resolve([{ key: 'last_synced_at', value: currentValue }]),
+          }),
+        }),
+      }));
+
+      const ttlModule = await Test.createTestingModule({
+        providers: [
+          ScraperService,
+          {
+            provide: DRIZZLE_DB,
+            useValue: { select: selectMock },
+          },
+          {
+            provide: DbbClientService,
+            useValue: mockDbbClient,
+          },
+          {
+            provide: GeocoderService,
+            useValue: mockGeocoder,
+          },
+        ],
+      }).compile();
+
+      const ttlService = ttlModule.get<ScraperService>(ScraperService);
+      const nowSpy = jest.spyOn(Date, 'now');
+
+      try {
+        nowSpy.mockReturnValue(1_000_000);
+        expect(await ttlService.getLastSyncedAt()).toBe('2026-12-22T11:30:00.000Z');
+        expect(selectMock).toHaveBeenCalledTimes(1);
+
+        // Within 60s TTL: returns cached value without querying DB again
+        currentValue = '2026-12-27T17:00:00.000Z';
+        nowSpy.mockReturnValue(1_030_000);
+        expect(await ttlService.getLastSyncedAt()).toBe('2026-12-22T11:30:00.000Z');
+        expect(selectMock).toHaveBeenCalledTimes(1);
+
+        // After 60s TTL: refreshes from DB
+        nowSpy.mockReturnValue(1_060_001);
+        expect(await ttlService.getLastSyncedAt()).toBe('2026-12-27T17:00:00.000Z');
+        expect(selectMock).toHaveBeenCalledTimes(2);
+      } finally {
+        nowSpy.mockRestore();
+      }
+    });
+
     it('should return null when no database and no in-memory timestamp', async () => {
       service.setLastSyncedAt(null);
 
