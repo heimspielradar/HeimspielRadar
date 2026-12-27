@@ -148,6 +148,38 @@ export function compareMatchesChronologically(
   return a.id - b.id;
 }
 
+interface ParsedTeamNumber {
+  base: string;
+  num?: number;
+}
+
+/**
+ * Extracts a trailing team number suffix like "Team 2" or "Team (2)" in linear time
+ * without polynomial regex backtracking.
+ */
+function parseTeamNumberSuffix(input: string): ParsedTeamNumber {
+  const trimmed = input.trim();
+  const parenMatch = /\((\d+)\)$/.exec(trimmed);
+
+  if (parenMatch) {
+    return {
+      base: trimmed.slice(0, parenMatch.index).trim(),
+      num: parseInt(parenMatch[1], 10),
+    };
+  }
+
+  const spaceMatch = /\s(\d+)$/.exec(trimmed);
+
+  if (spaceMatch) {
+    return {
+      base: trimmed.slice(0, spaceMatch.index).trim(),
+      num: parseInt(spaceMatch[1], 10),
+    };
+  }
+
+  return { base: trimmed };
+}
+
 /**
  * Disambiguates team number queries (e.g. distinguishing first teams from reserve teams like Team 2).
  */
@@ -158,10 +190,9 @@ export function isTeamNumberMatch(
   _queryBase: string,
   rawQuery: string,
 ): boolean {
-  const tTrim = teamName.trim();
-  const m = tTrim.match(/^(.*?)(?:\s+(\d+)|\s*\((\d+)\))$/);
-  const tBase = (m ? m[1] : tTrim).trim().toLowerCase();
-  const tNum = m ? parseInt(m[2] ?? m[3], 10) : 1;
+  const parsed = parseTeamNumberSuffix(teamName);
+  const tBase = parsed.base.toLowerCase();
+  const tNum = parsed.num ?? 1;
   const sLower = shortName?.trim().toLowerCase() ?? '';
 
   if (queryNum !== undefined) {
@@ -345,9 +376,9 @@ export function evaluateMatchesQuery(
     // Apply teamQuery filter if selected (supports multi-token queries like "MTV Stuttgart U12" and disambiguates reserve teams)
     if (teamQuery) {
       const trimmedQuery = teamQuery.trim();
-      const numMatch = trimmedQuery.match(/^(.*?)(?:\s+(\d+)|\s*\((\d+)\))$/);
-      const queryNum = numMatch ? parseInt(numMatch[2] ?? numMatch[3], 10) : undefined;
-      const queryBase = (numMatch ? numMatch[1] : trimmedQuery).trim();
+      const parsedQuery = parseTeamNumberSuffix(trimmedQuery);
+      const queryNum = parsedQuery.num;
+      const queryBase = parsedQuery.base;
       const searchPhrase = queryNum !== undefined ? queryBase : trimmedQuery;
 
       const isHomeValid = isTeamNumberMatch(
