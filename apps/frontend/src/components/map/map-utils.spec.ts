@@ -1,4 +1,4 @@
-import type { Match, Venue } from '@sundayleague/shared-types';
+import type { Match, Venue } from '@heimspielradar/shared-types';
 import {
   clusterVenueGroups,
   createClusterMarkerElement,

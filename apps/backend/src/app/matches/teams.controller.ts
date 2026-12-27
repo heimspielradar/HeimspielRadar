@@ -1,5 +1,5 @@
 import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
-import { TeamDetailResponse, TeamSummary } from '@sundayleague/shared-types';
+import { TeamDetailResponse, TeamSummary } from '@heimspielradar/shared-types';
 import { LeagueStatsService } from './league-stats.service';
 
 const MAX_SUMMARY_TEAM_IDS = 50;

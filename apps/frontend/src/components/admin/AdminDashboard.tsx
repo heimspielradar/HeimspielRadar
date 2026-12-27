@@ -33,7 +33,7 @@ import {
   UpdateSubmissionDto,
   VenueSubmission,
   VenueSubmissionFilterStatus,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { BrandLogo } from '@/components/ui/BrandLogo';
 import { Button } from '@/components/ui/button';

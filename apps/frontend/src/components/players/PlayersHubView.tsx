@@ -17,7 +17,7 @@ import type {
   GlobalPlayerSortMetric,
   GlobalPlayerSummary,
   LeagueSummary,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

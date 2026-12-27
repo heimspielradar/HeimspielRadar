@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { HealthCheckResponse } from '@sundayleague/shared-types';
+import type { HealthCheckResponse } from '@heimspielradar/shared-types';
 
 export interface UseServerHealthResult {
   isReady: boolean;

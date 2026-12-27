@@ -8,7 +8,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { formatLeagueName } from '@/components/map/map-utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

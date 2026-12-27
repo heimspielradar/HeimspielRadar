@@ -25,7 +25,7 @@ import {
 import type {
   GlobalPlayersResponse,
   GlobalPlayerSummary,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { ShareViewButton } from '@/components/ui/ShareViewButton';

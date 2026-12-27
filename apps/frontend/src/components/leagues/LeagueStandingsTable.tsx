@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ChevronRight, Star } from 'lucide-react';
-import type { StandingsRow } from '@sundayleague/shared-types';
+import type { StandingsRow } from '@heimspielradar/shared-types';
 import { useFollowedTeams } from '@/lib/followed-teams-storage';
 import { getTeamColor } from './chart-theme';
 

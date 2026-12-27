@@ -7,7 +7,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
-import type { GlobalPlayerSortMetric } from '@sundayleague/shared-types';
+import type { GlobalPlayerSortMetric } from '@heimspielradar/shared-types';
 import { PlayerStatsService } from './player-stats.service';
 
 const VALID_SORT_METRICS: ReadonlyMap<string, GlobalPlayerSortMetric> = new Map([

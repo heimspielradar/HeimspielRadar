@@ -21,7 +21,7 @@
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "@sundayleague/shared-types": ["../../libs/shared-types/src/index.ts"]
+      "@heimspielradar/shared-types": ["../../libs/shared-types/src/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts"],

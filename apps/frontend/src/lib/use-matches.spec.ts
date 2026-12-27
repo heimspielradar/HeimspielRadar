@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import {
   filterAndSortMatchesLocally,
   getMasterPoolDateRange,

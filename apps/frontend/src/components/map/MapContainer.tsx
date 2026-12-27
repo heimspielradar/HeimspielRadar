@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Loader2, LocateFixed, Search } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { useTheme } from '@/hooks';
 import { calculateDistanceKm } from '@/lib/geo-utils';
 import { useMapStylePreference } from '@/lib/map-style-storage';

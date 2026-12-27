@@ -18,7 +18,7 @@ import {
   PaginatedMatchesResponse,
   SyncRun,
   SyncTriggerDto,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import { syncRuns } from '../database/schema';
 import { BoxscoreSyncService } from '../scraper/boxscore-sync.service';

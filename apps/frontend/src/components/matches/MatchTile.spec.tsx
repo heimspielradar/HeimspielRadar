@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import type { Match, MatchStatsResponse } from '@sundayleague/shared-types';
+import type { Match, MatchStatsResponse } from '@heimspielradar/shared-types';
 import { MatchPreGamePreview } from './MatchPreGamePreview';
 import { MatchQuickActions } from './MatchQuickActions';
 import { MatchStatsSection } from './MatchStatsSection';

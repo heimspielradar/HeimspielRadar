@@ -27,7 +27,7 @@ import type {
   PlayerSeasonStatsRow,
   PlayerSortMetric,
   StandingsRow,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { useTheme } from '@/hooks';
 import { useLeaguePlayers } from '@/lib/use-league-stats';

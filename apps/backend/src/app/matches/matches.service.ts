@@ -11,7 +11,7 @@ import {
   NearbyMatchesQuery,
   TeamSuggestion,
   TopMatchMeta,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { DRIZZLE_DB, DrizzleDb } from '../database/database.module';
 import {
   LeagueRawData,

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { CreateKioskSubmissionDto } from '@sundayleague/shared-types';
+import type { CreateKioskSubmissionDto } from '@heimspielradar/shared-types';
 
 export const KIOSK_QUEUE_STORAGE_KEY = 'heimspielradar:kiosk-queue:v1';
 export const KIOSK_QUEUE_UPDATED_EVENT = 'heimspiel-kiosk-queue-updated';

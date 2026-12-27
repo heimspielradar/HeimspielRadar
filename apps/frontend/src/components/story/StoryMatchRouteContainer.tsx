@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { getSampleMatches } from '@/lib/sample-matches';
 import { StoryEditorView } from './StoryEditorView';
 

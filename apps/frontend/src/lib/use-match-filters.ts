@@ -1,5 +1,5 @@
 import * as React from 'react';
-import type { League, NearbyMatchesQuery } from '@sundayleague/shared-types';
+import type { League, NearbyMatchesQuery } from '@heimspielradar/shared-types';
 import {
   type DateRange,
   formatDisplayDateRange,

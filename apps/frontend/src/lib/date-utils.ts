@@ -135,7 +135,7 @@ export {
   type ChronologicalMatchItem,
   type UpcomingCutoff,
   type UpcomingMatchCandidate,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 
 /**
  * Formats the last synchronized timestamp into human-readable German text.

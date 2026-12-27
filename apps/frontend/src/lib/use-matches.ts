@@ -6,7 +6,7 @@ import {
   sortMatches,
   type Match,
   type NearbyMatchesQuery,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { getBerlinDateString } from './use-match-filters';
 
 export { isTeamNumberMatch, sortMatches };

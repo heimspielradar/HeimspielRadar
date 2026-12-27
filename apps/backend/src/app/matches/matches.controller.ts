@@ -9,7 +9,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { MatchStatsResponse } from '@sundayleague/shared-types';
+import { MatchStatsResponse } from '@heimspielradar/shared-types';
 import { MatchesService } from './matches.service';
 import { PlayerStatsService } from './player-stats.service';
 

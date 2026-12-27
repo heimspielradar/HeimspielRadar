@@ -6,7 +6,7 @@ import {
   Clock,
   MapPin,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import {
   compareMatchesChronologically,

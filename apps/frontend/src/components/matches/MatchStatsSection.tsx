@@ -26,7 +26,7 @@ import type {
   Match,
   MatchBoxscorePlayerRow,
   MatchStatsResponse,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import {
   getLeagueChartPalette,
   getRechartsTooltipProps,

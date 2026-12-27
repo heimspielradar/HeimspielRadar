@@ -16,7 +16,7 @@ import {
 import type {
   StandingsRow,
   TeamRecordsAndStreaks,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { FollowTeamButton } from '@/components/teams/FollowTeamButton';
 import { TeamPushSettingsPopover } from '@/components/teams/TeamPushSettingsPopover';

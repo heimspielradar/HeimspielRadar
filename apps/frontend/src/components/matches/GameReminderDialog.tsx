@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { formatDisplayDate, formatKickoffTime } from '@/lib/date-utils';
 import { downloadMatchIcs } from '@/lib/ics-export';
 import { scheduleWebPushReminder } from '@/lib/push-notification';

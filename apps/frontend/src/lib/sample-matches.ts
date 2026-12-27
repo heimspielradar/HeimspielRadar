@@ -1,4 +1,4 @@
-import type { League, Match } from '@sundayleague/shared-types';
+import type { League, Match } from '@heimspielradar/shared-types';
 import {
   getThisWeekendSaturdayString,
   getTodayString,

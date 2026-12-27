@@ -3,7 +3,7 @@ import { Cron } from '@nestjs/schedule';
 import {
   GERMAN_BASKETBALL_VERBAENDE,
   VerbandInfo,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { BoxscoreSyncService } from './boxscore-sync.service';
 import { getActiveVerbaende, ScraperService } from './scraper.service';
 import { TopMatchScoringService } from './top-match-scoring.service';

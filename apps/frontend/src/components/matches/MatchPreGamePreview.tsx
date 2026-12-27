@@ -12,7 +12,7 @@ import {
   type Match,
   type MatchStatsResponse,
   type MatchTeamPreviewInfo,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDate } from '@/lib/date-utils';

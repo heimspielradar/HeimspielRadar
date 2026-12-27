@@ -10,7 +10,7 @@ import {
   User,
   X,
 } from 'lucide-react';
-import type { CreateKioskSubmissionDto, Match, VenueSubmissionScope } from '@sundayleague/shared-types';
+import type { CreateKioskSubmissionDto, Match, VenueSubmissionScope } from '@heimspielradar/shared-types';
 import { Button } from '@/components/ui/button';
 import {
   enqueueKioskSubmission,

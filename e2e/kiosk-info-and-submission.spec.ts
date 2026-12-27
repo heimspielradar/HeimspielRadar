@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { CreateKioskSubmissionDto } from '@sundayleague/shared-types';
+import type { CreateKioskSubmissionDto } from '@heimspielradar/shared-types';
 
 const MOCK_LEAGUES = [
   {

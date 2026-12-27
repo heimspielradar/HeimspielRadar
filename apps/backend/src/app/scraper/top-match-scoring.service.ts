@@ -6,7 +6,7 @@ import {
   calculateHaversineDistanceKm,
   type TopMatchFactor,
   type TopMatchScoringMeta,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import type { DbbTabelleEntry } from './dbb-client.service';
 
 export { calculateHaversineDistanceKm };

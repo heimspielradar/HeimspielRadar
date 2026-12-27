@@ -286,7 +286,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
-      '@sundayleague/shared-types': path.resolve(
+      '@heimspielradar/shared-types': path.resolve(
         __dirname,
         '../../libs/shared-types/src/index.ts',
       ),

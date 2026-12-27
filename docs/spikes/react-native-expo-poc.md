@@ -13,7 +13,7 @@
 This spike evaluated the feasibility, developer experience (DX), multi-platform smoke test fidelity, and production viability of building a native mobile companion app (`apps/mobile`) for HeimspielRadar using **React Native** and **Expo**.
 
 The POC implements:
-- Direct consumption of shared TypeScript types (`@sundayleague/shared-types`).
+- Direct consumption of shared TypeScript types (`@heimspielradar/shared-types`).
 - Platform geolocation using `expo-location` with fallback to Stuttgart (domain invariant coordinates).
 - Interactive map rendering using `react-native-maps` on native devices (iOS Apple Maps, Android Google Maps) with radius circles and interactive markers.
 - Graceful web fallback (`NativeMap.web.tsx`) for `expo start --web` and CI headless bundles.
@@ -74,7 +74,7 @@ The production export (`nx export mobile` / `expo export --clear`) produced the 
 ## 4. Developer Experience (DX) & Hot Reloading
 
 - **Fast Refresh**: Component edits (e.g. tweaking marker styles, adjusting sheet dimensions) reload within < 250ms on physical devices connected via LAN/Wi-Fi.
-- **Metro Monorepo Resolution**: Configured in `apps/mobile/metro.config.js` with `watchFolders` pointing to the monorepo root and node_modules. Resolves workspace symlinks and monorepo packages (`@sundayleague/shared-types`) without extra packaging steps.
+- **Metro Monorepo Resolution**: Configured in `apps/mobile/metro.config.js` with `watchFolders` pointing to the monorepo root and node_modules. Resolves workspace symlinks and monorepo packages (`@heimspielradar/shared-types`) without extra packaging steps.
 - **Expo Go Convenience**: Allows contributors to test features on real devices immediately by scanning a QR code without installing Xcode or Android Studio.
 
 ---
@@ -95,7 +95,7 @@ HeimspielRadar Web consolidated on MapLibre GL JS (`MapLibreEngine` in `apps/fro
 
 ## 6. Code-Sharing Opportunities with `apps/frontend`
 
-Currently, `apps/mobile` imports `@sundayleague/shared-types`. Further consolidation opportunities:
+Currently, `apps/mobile` imports `@heimspielradar/shared-types`. Further consolidation opportunities:
 
 1. **Domain Model & Filtering Logic**:
    - `calculateDistanceKm` (Haversine formula).

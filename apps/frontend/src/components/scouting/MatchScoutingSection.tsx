@@ -17,7 +17,7 @@ import {
   formatScoutingBriefWhatsAppText,
   type GameplanHintTone,
   type Match,
-} from '@sundayleague/shared-types';
+} from '@heimspielradar/shared-types';
 import { BoxscoreSyncBanner } from '@/components/leagues/LeaguePlayersTab';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

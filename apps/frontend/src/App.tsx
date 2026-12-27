@@ -9,7 +9,7 @@ import {
   SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
-import type { Match } from '@sundayleague/shared-types';
+import type { Match } from '@heimspielradar/shared-types';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 import { FilterBar } from '@/components/filters/FilterBar';
 import {

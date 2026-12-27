@@ -18,7 +18,7 @@
     "skipDefaultLibCheck": true,
     "strict": false,
     "paths": {
-      "@sundayleague/shared-types": [
+      "@heimspielradar/shared-types": [
         "./libs/shared-types/src/index.ts"
       ],
       "@heimspielradar/shared-types": [

@@ -13,7 +13,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import type { LeagueSummary } from '@sundayleague/shared-types';
+import type { LeagueSummary } from '@heimspielradar/shared-types';
 import { AppHeader } from '@/components/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

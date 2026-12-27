@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { renderToString } from 'react-dom/server';
-import type { HealthCheckResponse } from '@sundayleague/shared-types';
+import type { HealthCheckResponse } from '@heimspielradar/shared-types';
 import { useServerHealth, type UseServerHealthResult } from './use-server-health';
 
 describe('useServerHealth hook', () => {
